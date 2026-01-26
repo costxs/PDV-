@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, CheckCircle, AlertCircle, ChefHat, ArrowRight } from 'lucide-react';
+import { Clock, CheckCircle, AlertCircle, ChefHat, ArrowRight, Settings } from 'lucide-react';
 
 const API_URL = 'http://localhost:3001';
 
@@ -20,7 +20,11 @@ interface Order {
     items: OrderItem[];
 }
 
-export const KitchenMonitor = () => {
+interface KitchenMonitorProps {
+    onOpenSettings?: () => void;
+}
+
+export const KitchenMonitor = ({ onOpenSettings }: KitchenMonitorProps) => {
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(false);
 
@@ -74,7 +78,20 @@ export const KitchenMonitor = () => {
     };
 
     return (
-        <div style={{ padding: '20px', height: 'calc(100vh - 70px)', backgroundColor: '#F0F2F5', overflowX: 'auto' }}>
+        <div style={{ padding: '20px', height: 'calc(100vh - 70px)', backgroundColor: '#F0F2F5', overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
+            {/* Header Simples */}
+            <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#333' }}>Monitor da Cozinha</h1>
+                {onOpenSettings && (
+                    <button 
+                        onClick={onOpenSettings}
+                        style={{ padding: '10px', backgroundColor: 'white', borderRadius: '8px', border: '1px solid #ddd', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}
+                    >
+                        <Settings size={20} color="#555" />
+                    </button>
+                )}
+            </div>
+
             <div style={{ display: 'flex', gap: '20px', height: '100%', minWidth: '1000px' }}>
                 {getColumns().map(col => (
                     <div key={col.id} style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#E0E0E0', borderRadius: '8px', overflow: 'hidden' }}>

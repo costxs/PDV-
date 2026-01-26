@@ -3,8 +3,9 @@ import {
   Utensils, BarChart3, Calculator, Search, Receipt,
   Package, User, Truck, FileText, DollarSign,
   Monitor, Smartphone, Settings, Bell, ChevronRight,
-  TrendingUp, Users, Filter, Calendar, ChevronDown, ExternalLink, Plus, X, Trash2, CheckSquare, Edit
+  TrendingUp, Users, Filter, Calendar, ChevronDown, ExternalLink, Plus, X, Trash2, CheckSquare, Edit, Lock
 } from 'lucide-react';
+import { supabase } from '../lib/supabase';
 import { CashierView } from './CashierView';
 import { ProductsView } from './ProductsView';
 import { KitchenMonitor } from './KitchenMonitor';
@@ -12,6 +13,9 @@ import { CashierStatusBadge } from '../components/CashierStatusBadge';
 import { CloseTableModal } from '../components/CloseTableModal';
 import { ReportsView } from './ReportsView';
 import { FinancialAnalysisView } from './FinancialAnalysisView';
+import TeamManagementView from '../views/TeamManagementView';
+import { printOrder } from '../utils/printer';
+import { Order, OrderItem } from '../types';
 
 // --- Tipagem ---
 type TableStatus = 'free' | 'occupied' | 'reserved' | 'billing';
@@ -30,21 +34,12 @@ interface TableData {
   currentBill?: string;
 }
 
-// Dados do Histórico de Vendas
-interface SalesData {
-  id: string;
-  startTime: string;
-  closeTime?: string;
-  status: OrderStatus;
-  tableId: number;
-  clientName: string;
-  billingStatus: 'Não faturada' | 'Faturada';
-  total: string;
-}
 
-// --- DADOS MOCKADOS ---
+// --- CONFIGURAÇÃO DE MESAS ---
 
-const generateTables = () => {
+// --- CONFIGURAÇÃO DE MESAS ---
+// (Em um cenário real, isso viria de uma tabela 'Tables' no banco)
+const getTableConfig = () => {
   const tables: TableData[] = [];
   let idCounter = 1;
 
@@ -66,18 +61,16 @@ const generateTables = () => {
   return tables;
 };
 
-const mockTables: TableData[] = generateTables();
+const initialTables: TableData[] = getTableConfig();
 
-const mockSales: SalesData[] = [
-  { id: '1', startTime: '29/12/25 21:48:08', status: 'Em andamento', tableId: 16, clientName: 'Bruno Gomes', billingStatus: 'Não faturada', total: 'R$ 0,00' },
-  { id: '2', startTime: '29/12/25 21:46:10', status: 'Em andamento', tableId: 30, clientName: 'Stefany', billingStatus: 'Não faturada', total: 'R$ 263,00' },
-  { id: '3', startTime: '29/12/25 21:44:03', status: 'Em andamento', tableId: 13, clientName: 'Bruno Gomes', billingStatus: 'Não faturada', total: 'R$ 52,00' },
-  { id: '4', startTime: '29/12/25 21:03:02', closeTime: '29/12/25 21:37:59', status: 'Finalizado', tableId: 15, clientName: 'Sarah', billingStatus: 'Não faturada', total: 'R$ 67,00' },
-  { id: '5', startTime: '29/12/25 20:49:26', closeTime: '29/12/25 21:24:39', status: 'Finalizado', tableId: 14, clientName: 'Bruno Gomes', billingStatus: 'Não faturada', total: 'R$ 123,00' },
-  { id: '6', startTime: '29/12/25 20:15:00', closeTime: '29/12/25 21:00:00', status: 'Finalizado', tableId: 2, clientName: 'Pedro Silva', billingStatus: 'Faturada', total: 'R$ 89,90' },
-];
+// mockSales removido - usando dados reais da API na SalesView
 
-const PDVMainScreen: React.FC = () => {
+interface PDVScreenProps {
+  mode?: 'admin' | 'waiter' | 'customer';
+  onOpenSettings?: () => void;
+}
+
+const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSettings }) => {
   // Controle de Navegação
   const [activeTopTab, setActiveTopTab] = useState('pdv'); // 'pdv' = Mesas, 'dash' = Vendas
 
@@ -95,6 +88,11 @@ const PDVMainScreen: React.FC = () => {
   const [openOrders, setOpenOrders] = useState<any[]>([]);
   const [hasUnsavedItems, setHasUnsavedItems] = useState(false);
   const [isCloseTableModalOpen, setIsCloseTableModalOpen] = useState(false);
+  const [waiterNames, setWaiterNames] = useState<Record<string, string>>({});
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  const currentOrder = selectedTable ? openOrders.find((o: any) => o.tableNum === selectedTable) : null;
+  const isLocked = mode === 'waiter' && currentOrder?.waiterId && currentOrder.waiterId !== currentUserId;
 
   // Tema
   const theme = {
@@ -129,6 +127,9 @@ const PDVMainScreen: React.FC = () => {
     { id: 'settings', icon: <Settings size={24} />, label: 'Config' },
   ];
 
+  if (mode === 'admin') {
+    topMenuItems.push({ id: 'team', icon: <Users size={24} />, label: 'Equipe' });
+  }
   // --- CARREGAMENTO ---
   // --- CARREGAMENTO ---
   useEffect(() => {
@@ -137,6 +138,16 @@ const PDVMainScreen: React.FC = () => {
 
   const loadData = async () => {
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      setCurrentUserId(session?.user.id || null);
+
+      const { data: profiles } = await supabase.from('profiles').select('id, name');
+      if (profiles) {
+        const map: Record<string, string> = {};
+        profiles.forEach(p => map[p.id] = p.name);
+        setWaiterNames(map);
+      }
+
       const resProd = await fetch('http://localhost:3001/products');
       const dataProd = await resProd.json();
       setProducts(dataProd);
@@ -203,10 +214,11 @@ const PDVMainScreen: React.FC = () => {
     await fetch('http://localhost:3001/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        tableNum: selectedTable,
-        total: total,
-        items: cart.map(i => ({ id: i.id, quantity: i.quantity, price: i.price }))
+      body: JSON.stringify({ 
+        tableNum: selectedTable, 
+        total,
+        items: cart.map(i => ({ id: i.id, quantity: i.quantity, price: i.price })),
+        waiterId: currentUserId 
       })
     });
 
@@ -235,6 +247,8 @@ const PDVMainScreen: React.FC = () => {
       });
 
       if (res.ok) {
+        const closedOrder = await res.json();
+        
         // 1. Fecha o Modal de Pagamento
         setIsCloseTableModalOpen(false);
 
@@ -245,6 +259,33 @@ const PDVMainScreen: React.FC = () => {
 
         // 3. Recarrega do zero (A mesa vai ficar verde aqui)
         await loadData();
+
+        // 4. IMPRIMIR RECIBO
+        const totalAmount = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+        
+        const orderToPrint: Order = {
+          id: closedOrder.id,
+          table_number: String(selectedTable),
+          status: 'completed',
+          total_amount: totalAmount,
+          created_at: closedOrder.created_at || new Date().toISOString()
+        };
+
+        const itemsToPrint: OrderItem[] = cart.map(item => ({
+          order_id: closedOrder.id,
+          product_id: item.id,
+          quantity: item.quantity,
+          price: item.price,
+          status: 'delivered', // Assumed since paying
+          product: {
+            id: item.id,
+            name: item.name,
+            price: item.price,
+            category: item.category?.name || 'Geral'
+          }
+        }));
+
+        printOrder(orderToPrint, itemsToPrint);
 
         alert("Mesa fechada e valor enviado ao caixa!");
       } else {
@@ -265,7 +306,7 @@ const PDVMainScreen: React.FC = () => {
     return { status: 'free', total: 0, client: '' };
   };
 
-  const filteredTables = mockTables.map(t => {
+  const filteredTables = initialTables.map(t => {
     const info = getTableStatus(t.id);
     return {
       ...t,
@@ -276,7 +317,7 @@ const PDVMainScreen: React.FC = () => {
   }).filter(table => table.zone === activeZone);
 
   const getOccupiedCount = (zone: ZoneType) => {
-    return mockTables.filter(t => {
+    return initialTables.filter(t => {
       const info = getTableStatus(t.id);
       return t.zone === zone && (info.status === 'occupied' || info.status === 'billing');
     }).length;
@@ -355,10 +396,23 @@ const PDVMainScreen: React.FC = () => {
               {selectedTable ? (
                 <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
                   {/* Header da Mesa (VERMELHO) */}
-                  <div style={{ padding: '15px 20px', backgroundColor: cart.length > 0 ? '#FFC107' : '#4CAF50', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ padding: '15px 20px', backgroundColor: isLocked ? '#607D8B' : (cart.length > 0 ? '#FFC107' : '#4CAF50'), color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <button onClick={() => setSelectedTable(null)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'white' }}><ChevronRight style={{ transform: 'rotate(180deg)' }} /></button>
-                      <h2 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>MESA {selectedTable}</h2>
+                      <div>
+                        <h2 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>MESA {selectedTable}</h2>
+                        {isLocked && (
+                          <div style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
+                            <Lock size={12} />
+                            Atendido por {waiterNames[currentOrder?.waiterId] || 'Outro Garçom'}
+                          </div>
+                        )}
+                        {!isLocked && currentOrder?.waiterId && (
+                           <div style={{ fontSize: '11px', opacity: 0.8 }}>
+                             Garçom: {waiterNames[currentOrder.waiterId] || '...'}
+                           </div>
+                        )}
+                      </div>
                     </div>
                     <div style={{ display: 'flex', gap: '10px' }}>
                       <button style={{ background: 'rgba(255,255,255,0.2)', border: 'none', padding: '8px', borderRadius: '4px', color: 'white', cursor: 'pointer' }}><Smartphone size={18} /></button>
@@ -372,29 +426,35 @@ const PDVMainScreen: React.FC = () => {
                   </div>
 
                   {/* Botão Adicionar */}
-                  <div style={{ padding: '15px', backgroundColor: '#9E9E9E', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div style={{ color: 'white', fontWeight: 'bold', fontSize: '14px' }}>ADICIONAR</div>
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                      <button
-                        onClick={() => setIsModalOpen(true)}
-                        style={{
-                          backgroundColor: '#FF9800', color: 'white', border: 'none', borderRadius: '4px',
-                          width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                        }}
-                      >
-                        <Plus size={24} />
-                      </button>
-                      <div style={{ flex: 1, backgroundColor: 'white', borderRadius: '4px', display: 'flex', alignItems: 'center', padding: '0 10px' }}>
-                        <input
-                          type="text"
-                          placeholder="Buscar produto..."
-                          style={{ border: 'none', outline: 'none', width: '100%', fontSize: '14px' }}
-                          onFocus={() => setIsModalOpen(true)}
-                        />
+                  {!isLocked ? (
+                    <div style={{ padding: '15px', backgroundColor: '#9E9E9E', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div style={{ color: 'white', fontWeight: 'bold', fontSize: '14px' }}>ADICIONAR</div>
+                      <div style={{ display: 'flex', gap: '10px' }}>
+                        <button
+                          onClick={() => setIsModalOpen(true)}
+                          style={{
+                            backgroundColor: '#FF9800', color: 'white', border: 'none', borderRadius: '4px',
+                            width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+                          }}
+                        >
+                          <Plus size={24} />
+                        </button>
+                        <div style={{ flex: 1, backgroundColor: 'white', borderRadius: '4px', display: 'flex', alignItems: 'center', padding: '0 10px' }}>
+                          <input
+                            type="text"
+                            placeholder="Buscar produto..."
+                            style={{ border: 'none', outline: 'none', width: '100%', fontSize: '14px' }}
+                            onFocus={() => setIsModalOpen(true)}
+                          />
+                        </div>
                       </div>
                     </div>
-
-                  </div>
+                  ) : (
+                    <div style={{ padding: '15px', backgroundColor: '#CFD8DC', color: '#546E7A', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                       <Lock size={16} />
+                       Você não pode adicionar itens nesta mesa.
+                    </div>
+                  )}
 
                   {/* Lista de Itens (AMARELO) */}
                   <div style={{ flex: 1, overflowY: 'auto', padding: '0' }}>
@@ -458,10 +518,18 @@ const PDVMainScreen: React.FC = () => {
                     <div style={{ padding: '15px 20px', display: 'flex', gap: '10px' }}>
                       <button style={{ width: '50px', height: '40px', background: '#9E9E9E', border: 'none', borderRadius: '4px', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>%</button>
                       <button
-                        onClick={handleCloseTable}
-                        style={{ flex: 1, height: '40px', background: '#424242', border: 'none', borderRadius: '4px', color: 'white', cursor: 'pointer', fontWeight: 'bold', textTransform: 'uppercase' }}
+                        onClick={() => !isLocked && handleCloseTable()}
+                        style={{
+                          flex: 1, height: '40px',
+                          background: isLocked ? '#CFD8DC' : '#424242',
+                          color: isLocked ? '#90A4AE' : 'white',
+                          border: 'none', borderRadius: '4px', cursor: isLocked ? 'not-allowed' : 'pointer', fontWeight: 'bold', textTransform: 'uppercase',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px'
+                        }}
+                        disabled={isLocked}
                       >
-                        Fechar mesa
+                        {isLocked && <Lock size={16} />}
+                        {isLocked ? 'Bloqueado' : 'Fechar mesa'}
                       </button>
                     </div>
                   </div>
@@ -573,6 +641,8 @@ const PDVMainScreen: React.FC = () => {
         <ReportsView theme={theme} />
       ) : activeTopTab === 'calc' ? (
         <FinancialAnalysisView />
+      ) : activeTopTab === 'team' ? (
+        <TeamManagementView />
       ) : (
         // === VIEW 2: HISTÓRICO DE VENDAS (NOVA TELA) ===
         <DashboardRouter theme={theme} />

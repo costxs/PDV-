@@ -69,21 +69,27 @@ export const ReportsView = ({ theme }: { theme: any }) => {
         return sorted.length > 0 ? { name: sorted[0][0], count: sorted[0][1] } : { name: '-', count: 0 };
     };
 
-    // 3. Dias com mais pedidos (Chart)
-    // Since we only have "active sales" which might be all from today, 
-    // I will generate some mock historical data for the chart to look good.
-    const getChartData = () => {
-        const days = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-        // Mock data mixed with real count for "Today" (assuming today is one of them)
-        return days.map(day => ({
-            name: day,
-            vendas: Math.floor(Math.random() * 50) + 10, // Random 10-60
-        }));
+    // 3. Evolução Financeira (Real Data)
+    const [chartData, setChartData] = useState<any[]>([]);
+
+    useEffect(() => {
+        fetchChartData();
+    }, []);
+
+    const fetchChartData = async () => {
+        try {
+            const res = await fetch('http://localhost:3001/financial/evolution');
+            const data = await res.json();
+            // Map data to match chart expected keys if necessary, or use directly
+            // Backend returns: { name: 'Jan', receita, despesas, lucro }
+            setChartData(data);
+        } catch (error) {
+            console.error("Error loading chart data", error);
+        }
     };
 
     const bestProduct = getBestSellingProduct();
     const topWaiter = getTopWaiter();
-    const chartData = getChartData();
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', paddingBottom: '24px' }}>
@@ -117,11 +123,11 @@ export const ReportsView = ({ theme }: { theme: any }) => {
 
             </div>
 
-            {/* Gráfico de Vendas por Dia */}
+            {/* Gráfico de Evolução */}
             <div style={{ backgroundColor: 'white', padding: '24px', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', height: '400px', display: 'flex', flexDirection: 'column' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
                     <TrendingUp size={20} color={theme.primary} />
-                    <h3 style={{ fontSize: '18px', fontWeight: 'bold', color: '#212121', margin: 0 }}>Vendas por Dia (Última Semana)</h3>
+                    <h3 style={{ fontSize: '18px', fontWeight: 'bold', color: '#212121', margin: 0 }}>Evolução Mensal (Receita)</h3>
                 </div>
 
                 <div style={{ flex: 1, width: '100%' }}>
@@ -134,7 +140,7 @@ export const ReportsView = ({ theme }: { theme: any }) => {
                                 cursor={{ fill: 'rgba(0,0,0,0.05)' }}
                                 contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
                             />
-                            <Bar dataKey="vendas" radius={[4, 4, 0, 0]}>
+                            <Bar dataKey="receita" radius={[4, 4, 0, 0]}>
                                 {chartData.map((entry, index) => (
                                     <Cell key={`cell-${index}`} fill={index === chartData.length - 1 ? theme.primary : '#BDBDBD'} />
                                 ))}

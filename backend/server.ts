@@ -136,7 +136,7 @@ app.get('/orders/open', async (req, res) => {
 
 // --- ROTA: SALVAR/ATUALIZAR PEDIDO DA MESA ---
 app.post('/orders', async (req, res) => {
-    const { tableNum, items, total, clientName } = req.body;
+    const { tableNum, items, total, clientName, waiterId } = req.body;
 
     try {
         // SEMPRE CRIA UM NOVO PEDIDO (Batch)
@@ -147,7 +147,8 @@ app.post('/orders', async (req, res) => {
                 total: parseFloat(total),
                 clientName: clientName || `Mesa ${tableNum}`,
                 status: 'PENDENTE',
-                kitchenStatus: 'PENDING' // Começa como pendente na cozinha
+                kitchenStatus: 'PENDING', // Começa como pendente na cozinha
+                waiterId: waiterId || null
             }
         });
 

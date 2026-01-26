@@ -26,6 +26,8 @@ model Order {
   kitchenStatus String    @default("PENDING")    // PENDING, PREPARING, READY, DELIVERED
   tableNum    Int?
   clientName  String?
+  waiterId    String?   // ID do garçom no Supabase
+
   
   // --- NOVOS CAMPOS DE PAGAMENTO ---
   paidCash    Float    @default(0.0)
