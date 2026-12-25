@@ -1,63 +1,50 @@
-import { useState, useEffect } from 'react';
-import { supabase } from './lib/supabase';
-import { Session } from '@supabase/supabase-js';
-import PDVMainScreen from './screens/PDVScreen';
-import LoginScreen from './screens/LoginScreen';
-import { KitchenMonitor } from './screens/KitchenMonitor';
-import SettingsView from './views/SettingsView';
+import { useEffect, useState } from 'react';
 import { Toaster } from 'sonner';
+import { KitchenMonitor } from './screens/KitchenMonitor';
+import LoginScreen from './screens/LoginScreen';
+import PDVMainScreen from './screens/PDVScreen';
+import { SettingsView } from './screens/SettingsView';
+import { PrintListener } from './components/PrintListener';
+import { AlertModal } from './components/AlertModal';
 
-type UserRole = 'owner' | 'cook' | 'waiter' | 'customer';
+type UserRole = 'owner' | 'cook' | 'waiter' | 'cashier' | 'customer';
 type AppView = 'main' | 'settings';
 
 function App() {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<any>(null);
   const [role, setRole] = useState<UserRole | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentView, setCurrentView] = useState<AppView>('main');
 
   useEffect(() => {
-    // Check active session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session) fetchUserRole(session.user.id);
-      else setLoading(false);
-    });
+    // Check active session from LocalStorage
+    const storedUser = localStorage.getItem('pdv_user');
+    if (storedUser) {
+      const user = JSON.parse(storedUser);
+      setSession(user);
 
-    // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session) {
-        setLoading(true);
-        fetchUserRole(session.user.id);
-      } else {
-        setRole(null);
-        setLoading(false);
-        setCurrentView('main');
-      }
-    });
+      // Mapeamento temporário de roles se necessário
+      const appRole =
+        (user.role === 'ADMIN' || user.role === 'MANAGER') ? 'owner' :
+          user.role === 'WAITER' ? 'waiter' :
+            user.role === 'KITCHEN' ? 'cook' :
+              user.role === 'CASHIER' ? 'cashier' :
+                'customer';
 
-    return () => subscription.unsubscribe();
+      setRole(appRole as UserRole);
+    }
+    setLoading(false);
   }, []);
 
-  const fetchUserRole = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', userId)
-        .single();
-
-      if (error) throw error;
-      setRole(data?.role as UserRole);
-    } catch (error) {
-      console.error('Error fetching role:', error);
-      setRole('customer'); 
-    } finally {
-      setLoading(false);
-    }
+  const handleLoginSuccess = (user: any) => {
+    setSession(user);
+    const appRole =
+      (user.role === 'ADMIN' || user.role === 'MANAGER') ? 'owner' :
+        user.role === 'WAITER' ? 'waiter' :
+          user.role === 'KITCHEN' ? 'cook' :
+            user.role === 'CASHIER' ? 'cashier' :
+              'customer';
+    setRole(appRole as UserRole);
   };
 
   if (loading) {
@@ -72,7 +59,8 @@ function App() {
     return (
       <>
         <Toaster position="top-center" richColors />
-        <LoginScreen />
+        <AlertModal />
+        <LoginScreen onLoginSuccess={handleLoginSuccess} />
       </>
     );
   }
@@ -81,7 +69,8 @@ function App() {
     return (
       <>
         <Toaster position="top-center" richColors />
-        <SettingsView onBack={() => setCurrentView('main')} />
+        <AlertModal />
+        <SettingsView onClose={() => setCurrentView('main')} />
       </>
     );
   }
@@ -89,12 +78,16 @@ function App() {
   return (
     <>
       <Toaster position="top-center" richColors />
+      <PrintListener />
+      <AlertModal />
       {role === 'cook' ? (
         <KitchenMonitor onOpenSettings={() => setCurrentView('settings')} />
       ) : role === 'waiter' ? (
         <PDVMainScreen mode="waiter" onOpenSettings={() => setCurrentView('settings')} />
       ) : role === 'owner' ? (
         <PDVMainScreen mode="admin" onOpenSettings={() => setCurrentView('settings')} />
+      ) : role === 'cashier' ? (
+        <PDVMainScreen mode="cashier" onOpenSettings={() => setCurrentView('settings')} />
       ) : (
         <PDVMainScreen mode="customer" onOpenSettings={() => setCurrentView('settings')} />
       )}

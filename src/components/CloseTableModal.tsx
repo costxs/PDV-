@@ -1,33 +1,77 @@
 import React, { useState, useEffect } from 'react';
 import { X, DollarSign, CreditCard, Smartphone, Calculator } from 'lucide-react';
+import { API_URL } from '../config';
+import { getRidParam } from '../utils/auth';
 
 export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) => {
     // Totais
     const subtotal = order ? order.total : 0;
-    const [discount, setDiscount] = useState(0);
-    const [tip, setTip] = useState(0); // 10% opcional
+    const [discountString, setDiscountString] = useState("");
+    const discount = Number(discountString) || 0;
+    const [tipString, setTipString] = useState((subtotal * 0.1).toFixed(2));
+    const tip = Number(tipString) || 0;
 
-    // Pagamentos
-    const [payCash, setPayCash] = useState('');
-    const [payPix, setPayPix] = useState('');
-    const [payCard, setPayCard] = useState('');
+    const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
+    const [paymentValues, setPaymentValues] = useState<Record<number, string>>({});
+
+    useEffect(() => {
+        // Define métodos fixos ao invés de buscar do backend
+        const fixedMethods = [
+            { id: 1, name: 'Dinheiro', type: 'CASH', active: true },
+            { id: 2, name: 'PIX', type: 'PIX', active: true },
+            { id: 3, name: 'Cartão', type: 'CARD', active: true }
+        ];
+        setPaymentMethods(fixedMethods);
+    }, []);
+
+    const handlePaymentChange = (id: number, value: string) => {
+        setPaymentValues(prev => ({ ...prev, [id]: value }));
+    };
+
+    const getIconForType = (type: string) => {
+        switch (type) {
+            case 'CASH': return <DollarSign size={20} color="#4CAF50" />;
+            case 'PIX': return <Smartphone size={20} color="#00BFA5" />;
+            case 'CARD': return <CreditCard size={20} color="#1976D2" />;
+            default: return <Calculator size={20} color="#666" />;
+        }
+    };
 
     // Cálculos
     const finalTotal = subtotal + tip - discount;
-    const totalPaid = Number(payCash) + Number(payPix) + Number(payCard);
+    const totalPaid = Object.values(paymentValues).reduce((acc, val) => acc + (Number(val) || 0), 0);
     const change = totalPaid - finalTotal;
     const remaining = finalTotal - totalPaid;
 
     const handleFinish = () => {
         if (remaining > 0.01) {
-            alert(`Ainda faltam R$ ${remaining.toFixed(2)} para fechar a conta!`);
+            console.log(`Ainda faltam R$ ${remaining.toFixed(2)} para fechar a conta!`);
             return;
         }
+
+        // Mapeia os valores pagos para enviar como object, separando Cash, Pix, Card
+        // Se houver mais de um método do mesmo tipo, ele soma
+        const paidSplit = {
+            paidCash: 0,
+            paidPix: 0,
+            paidCard: 0
+        };
+
+        paymentMethods.forEach(method => {
+            const val = Number(paymentValues[method.id]) || 0;
+            if (val > 0) {
+                if (method.type === 'CASH') paidSplit.paidCash += val;
+                else if (method.type === 'PIX') paidSplit.paidPix += val;
+                else if (method.type === 'CARD') paidSplit.paidCard += val;
+            }
+        });
+
         onConfirm({
-            paidCash: Number(payCash),
-            paidPix: Number(payPix),
-            paidCard: Number(payCard),
-            change: change > 0 ? change : 0
+            paidCash: paidSplit.paidCash,
+            paidPix: paidSplit.paidPix,
+            paidCard: paidSplit.paidCard,
+            change: change > 0 ? change : 0,
+            tip: tip
         });
     };
 
@@ -63,12 +107,7 @@ export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) =>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', color: '#666', fontSize: '13px' }}>
                                 <span>Gorjeta / Taxa</span>
-                                <input
-                                    type="number"
-                                    placeholder="R$ 0,00"
-                                    onChange={e => setTip(Number(e.target.value))}
-                                    style={{ width: '80px', textAlign: 'right', border: '1px solid #DDD', borderRadius: 4 }}
-                                />
+                                <span>R$ {tip.toFixed(2)}</span>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '24px', fontWeight: 'bold', color: '#333' }}>
                                 <span>Total:</span>
@@ -81,32 +120,37 @@ export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) =>
                     <div style={{ flex: 1, backgroundColor: '#FAFAFA', padding: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
                         <h4 style={{ margin: '0', color: '#666', fontSize: '12px', fontWeight: 'bold' }}>PAGAMENTO</h4>
 
-                        {/* Dinheiro */}
-                        <div style={{ background: 'white', padding: '10px', borderRadius: '4px', border: '1px solid #DDD', display: 'flex', alignItems: 'center' }}>
-                            <DollarSign size={20} color="#4CAF50" />
-                            <span style={{ marginLeft: 10, flex: 1, fontWeight: 'bold', color: '#555' }}>Dinheiro</span>
-                            <input
-                                type="number" placeholder="0,00" value={payCash} onChange={e => setPayCash(e.target.value)}
-                                style={{ width: '100px', padding: '5px', fontSize: '16px', textAlign: 'right', border: '1px solid #CCC', borderRadius: 4 }}
-                            />
+                        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            {paymentMethods.length === 0 ? (
+                                <div style={{ color: '#999', fontSize: '12px', fontStyle: 'italic' }}>Carregando métodos...</div>
+                            ) : (
+                                paymentMethods.map(method => (
+                                    <div key={method.id} style={{ background: 'white', padding: '10px', borderRadius: '4px', border: '1px solid #DDD', display: 'flex', alignItems: 'center' }}>
+                                        {getIconForType(method.type)}
+                                        <span style={{ marginLeft: 10, flex: 1, fontWeight: 'bold', color: '#555' }}>{method.name}</span>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            placeholder="0,00"
+                                            value={paymentValues[method.id] !== undefined ? paymentValues[method.id] : ''}
+                                            onChange={e => handlePaymentChange(method.id, e.target.value)}
+                                            style={{ width: '100px', padding: '5px', fontSize: '16px', textAlign: 'right', border: '1px solid #CCC', borderRadius: 4 }}
+                                        />
+                                    </div>
+                                ))
+                            )}
                         </div>
 
-                        {/* Pix */}
-                        <div style={{ background: 'white', padding: '10px', borderRadius: '4px', border: '1px solid #DDD', display: 'flex', alignItems: 'center' }}>
-                            <Smartphone size={20} color="#00BFA5" />
-                            <span style={{ marginLeft: 10, flex: 1, fontWeight: 'bold', color: '#555' }}>Pix</span>
+                        {/* Taxa de Serviço */}
+                        <div style={{ background: 'white', padding: '10px', borderRadius: '4px', border: '1px solid #DDD', display: 'flex', alignItems: 'center', marginTop: '10px' }}>
+                            <Calculator size={20} color="#FF9800" />
+                            <span style={{ marginLeft: 10, flex: 1, fontWeight: 'bold', color: '#555' }}>Taxa / Gorjeta (10%)</span>
                             <input
-                                type="number" placeholder="0,00" value={payPix} onChange={e => setPayPix(e.target.value)}
-                                style={{ width: '100px', padding: '5px', fontSize: '16px', textAlign: 'right', border: '1px solid #CCC', borderRadius: 4 }}
-                            />
-                        </div>
-
-                        {/* Cartão */}
-                        <div style={{ background: 'white', padding: '10px', borderRadius: '4px', border: '1px solid #DDD', display: 'flex', alignItems: 'center' }}>
-                            <CreditCard size={20} color="#1976D2" />
-                            <span style={{ marginLeft: 10, flex: 1, fontWeight: 'bold', color: '#555' }}>Cartão</span>
-                            <input
-                                type="number" placeholder="0,00" value={payCard} onChange={e => setPayCard(e.target.value)}
+                                type="number"
+                                step="0.01"
+                                placeholder="0,00"
+                                value={tipString}
+                                onChange={e => setTipString(e.target.value)}
                                 style={{ width: '100px', padding: '5px', fontSize: '16px', textAlign: 'right', border: '1px solid #CCC', borderRadius: 4 }}
                             />
                         </div>

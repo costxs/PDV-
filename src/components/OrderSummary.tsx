@@ -4,10 +4,10 @@ import { Product } from '../types';
 
 // Mock products for testing adding items
 const MOCK_PRODUCTS: Product[] = [
-  { id: '1', name: 'Burger', price: 12.50, category: 'Food', printerDestination: 'kitchen' },
-  { id: '2', name: 'Fries', price: 5.00, category: 'Food', printerDestination: 'kitchen' },
-  { id: '3', name: 'Coke', price: 3.00, category: 'Drink', printerDestination: 'bar' },
-  { id: '4', name: 'Beer', price: 6.00, category: 'Drink', printerDestination: 'bar' },
+  { id: 1, name: 'Burger', price: 12.50, category: 'Food', printerDestination: 'kitchen' },
+  { id: 2, name: 'Fries', price: 5.00, category: 'Food', printerDestination: 'kitchen' },
+  { id: 3, name: 'Coke', price: 3.00, category: 'Drink', printerDestination: 'bar' },
+  { id: 4, name: 'Beer', price: 6.00, category: 'Drink', printerDestination: 'bar' },
 ];
 
 export const OrderSummary: React.FC = () => {

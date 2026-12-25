@@ -6,7 +6,7 @@ interface OrderState {
   items: CartItem[];
   tableId: string;
   addItem: (product: Product) => void;
-  removeItem: (itemId: string) => void;
+  removeItem: (itemId: number) => void;
   sendToKitchen: () => void;
   closeTab: () => void;
   
@@ -45,7 +45,7 @@ export const useOrderStore = create<OrderState>()(
         });
       },
 
-      removeItem: (itemId: string) => {
+      removeItem: (itemId: number) => {
         const state = get();
         const item = state.items.find((i) => i.id === itemId);
 

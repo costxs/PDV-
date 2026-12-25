@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Package, Search, Tag, DollarSign, Save, Layers, Printer } from 'lucide-react';
+import { Plus, Trash2, Package, Search, Tag, DollarSign, Save, Layers, Printer, Edit2, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { getRestaurantId, getRidParam } from '../utils/auth';
 
-const API_URL = 'http://localhost:3001';
+import { API_URL } from '../config';
 
 export const ProductsView = () => {
     const [activeTab, setActiveTab] = useState<'products' | 'categories'>('products');
@@ -54,62 +56,121 @@ const ProductsManager = () => {
     const [categoryId, setCategoryId] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
 
+    const [editingProductId, setEditingProductId] = useState<number | null>(null);
+    const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<number | 'ALL'>('ALL');
+
     useEffect(() => { loadData(); }, []);
 
     const loadData = async () => {
-        const [resProd, resCat] = await Promise.all([
-            fetch(`${API_URL}/products`),
-            fetch(`${API_URL}/categories`)
-        ]);
-        const dataProd = await resProd.json();
-        const dataCat = await resCat.json();
-        setProducts(dataProd || []);
-        setCategories(dataCat || []);
-        if (dataCat.length > 0 && !categoryId) setCategoryId(dataCat[0].id);
+        try {
+            const rid = getRidParam();
+            const [resProd, resCat] = await Promise.all([
+                fetch(`${API_URL}/products${rid}`),
+                fetch(`${API_URL}/categories${rid}`)
+            ]);
+            const dataProd = await resProd.json();
+            const dataCat = await resCat.json();
+            setProducts(dataProd || []);
+            setCategories(dataCat || []);
+            if (dataCat.length > 0 && !categoryId) setCategoryId(dataCat[0].id);
+        } catch (error) {
+            console.error("Erro ao carregar dados", error);
+        }
     };
 
     const handleSave = async () => {
-        if (!name || !price || !categoryId) return alert("Preencha nome, preço e categoria!");
+        if (!name || !price || !categoryId) return toast.warning("Preencha nome, preço e categoria!");
 
         setLoading(true);
         try {
-            const res = await fetch(`${API_URL}/products`, {
-                method: 'POST',
+            const restaurantId = getRestaurantId();
+            const url = editingProductId ? `${API_URL}/products/${editingProductId}` : `${API_URL}/products`;
+            const method = editingProductId ? 'PUT' : 'POST';
+
+            const res = await fetch(url, {
+                method,
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, price, cost, code, categoryId })
+                body: JSON.stringify({ name, price, cost, code, categoryId, restaurantId })
             });
 
             if (res.ok) {
-                setName(''); setPrice(''); setCost(''); setCode('');
-                alert("Produto salvo!");
-                loadData();
+                handleCancelEdit();
+                await loadData();
+                toast.success(editingProductId ? "Produto atualizado!" : "Produto salvo!");
             } else {
-                alert("Erro ao salvar.");
+                toast.error("Erro ao salvar.");
             }
         } catch (e) {
-            alert("Erro de conexão.");
+            toast.error("Erro de conexão.");
         } finally {
             setLoading(false);
         }
     };
 
-    const handleDelete = async (id: number) => {
-        if (!confirm("Excluir produto?")) return;
-        await fetch(`${API_URL}/products/${id}`, { method: 'DELETE' });
-        loadData();
+    const handleEditClick = (product: any) => {
+        setEditingProductId(product.id);
+        setName(product.name);
+        setPrice(product.price.toString());
+        setCost(product.cost ? product.cost.toString() : '');
+        setCode(product.code || '');
+        setCategoryId(product.categoryId);
     };
 
-    const filteredProducts = products.filter(p =>
-        p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.code?.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const handleCancelEdit = () => {
+        setEditingProductId(null);
+        setName('');
+        setPrice('');
+        setCost('');
+        setCode('');
+        if (categories.length > 0) setCategoryId(categories[0].id);
+    };
+
+    const handleDelete = (id: number) => {
+        toast.custom((t) => (
+            <div style={{ padding: '16px', borderRadius: '8px', background: 'white', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', width: '100%' }}>
+                <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: 600, color: '#0F172A' }}>Confirmar exclusão?</h4>
+                <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: '#64748B' }}>Tem certeza que deseja apagar o produto?</p>
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                    <button
+                        onClick={() => toast.dismiss(t)}
+                        style={{ padding: '6px 12px', fontSize: '13px', borderRadius: '4px', border: '1px solid #E2E8F0', background: 'white', cursor: 'pointer' }}
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        onClick={async () => {
+                            toast.dismiss(t);
+                            const loadingToast = toast.loading('Excluindo...');
+                            try {
+                                const res = await fetch(`${API_URL}/products/${id}`, { method: 'DELETE' });
+                                if (!res.ok) throw new Error();
+                                await loadData();
+                                toast.success('Produto excluído', { id: loadingToast });
+                            } catch (error) {
+                                toast.error('Erro ao excluir', { id: loadingToast });
+                            }
+                        }}
+                        style={{ padding: '6px 12px', fontSize: '13px', borderRadius: '4px', border: 'none', background: '#EF4444', color: 'white', cursor: 'pointer' }}
+                    >
+                        Excluir
+                    </button>
+                </div>
+            </div>
+        ));
+    };
+
+    const filteredProducts = products.filter(p => {
+        const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) || p.code?.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesCategory = selectedCategoryFilter === 'ALL' || p.categoryId === selectedCategoryFilter;
+        return matchesSearch && matchesCategory;
+    });
 
     return (
         <div style={{ display: 'flex', height: '100%' }}>
             {/* Form */}
             <div style={{ width: '350px', backgroundColor: 'white', padding: '30px', borderRight: '1px solid #DDD', overflowY: 'auto' }}>
                 <h3 style={{ margin: '0 0 20px 0', color: '#333', display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <Package color="#6200EE" /> Novo Produto
+                    <Package color="#6200EE" /> {editingProductId ? 'Editar Produto' : 'Novo Produto'}
                 </h3>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
@@ -136,12 +197,29 @@ const ProductsManager = () => {
                         <div>Lucro: <strong>R$ {price && cost ? (parseFloat(price) - parseFloat(cost)).toFixed(2) : '0.00'}</strong></div>
                     </div>
 
-                    <button
-                        onClick={handleSave} disabled={loading}
-                        style={{ padding: '15px', backgroundColor: '#6200EE', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: 'pointer', marginTop: 10 }}
-                    >
-                        {loading ? 'Salvando...' : 'CADASTRAR'}
-                    </button>
+                    {editingProductId ? (
+                        <div style={{ display: 'flex', gap: '10px', marginTop: 10 }}>
+                            <button
+                                onClick={handleCancelEdit} disabled={loading}
+                                style={{ flex: 1, padding: '15px', backgroundColor: '#E0E0E0', color: '#555', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer' }}
+                            >
+                                CANCELAR
+                            </button>
+                            <button
+                                onClick={handleSave} disabled={loading}
+                                style={{ flex: 1, padding: '15px', backgroundColor: loading ? '#B39DDB' : '#6200EE', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer' }}
+                            >
+                                {loading ? 'SALVANDO...' : 'ATUALIZAR'}
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            onClick={handleSave} disabled={loading}
+                            style={{ padding: '15px', backgroundColor: loading ? '#B39DDB' : '#6200EE', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer', marginTop: 10 }}
+                        >
+                            {loading ? 'SALVANDO...' : 'CADASTRAR PRODUTO'}
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -157,6 +235,43 @@ const ProductsManager = () => {
                             style={{ padding: '10px 10px 10px 35px', borderRadius: 20, border: '1px solid #DDD', width: '300px' }}
                         />
                     </div>
+                </div>
+
+                {/* Categories Filter Bar */}
+                <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', overflowX: 'auto', paddingBottom: '10px' }}>
+                    <button
+                        onClick={() => setSelectedCategoryFilter('ALL')}
+                        style={{
+                            padding: '8px 16px',
+                            borderRadius: '20px',
+                            border: 'none',
+                            fontWeight: 'bold',
+                            cursor: 'pointer',
+                            backgroundColor: selectedCategoryFilter === 'ALL' ? '#6200EE' : '#E0E0E0',
+                            color: selectedCategoryFilter === 'ALL' ? 'white' : '#555',
+                            whiteSpace: 'nowrap'
+                        }}
+                    >
+                        Todas
+                    </button>
+                    {categories.map(c => (
+                        <button
+                            key={c.id}
+                            onClick={() => setSelectedCategoryFilter(c.id)}
+                            style={{
+                                padding: '8px 16px',
+                                borderRadius: '20px',
+                                border: 'none',
+                                fontWeight: 'bold',
+                                cursor: 'pointer',
+                                backgroundColor: selectedCategoryFilter === c.id ? '#6200EE' : '#E0E0E0',
+                                color: selectedCategoryFilter === c.id ? 'white' : '#555',
+                                whiteSpace: 'nowrap'
+                            }}
+                        >
+                            {c.name}
+                        </button>
+                    ))}
                 </div>
 
                 <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: 'white', borderRadius: 8, overflow: 'hidden' }}>
@@ -181,7 +296,10 @@ const ProductsManager = () => {
                                 <td style={{ padding: 15, color: '#4CAF50', fontWeight: 'bold' }}>R$ {p.price.toFixed(2)}</td>
                                 <td style={{ padding: 15 }}>R$ {(p.price - (p.cost || 0)).toFixed(2)}</td>
                                 <td style={{ padding: 15 }}>
-                                    <button onClick={() => handleDelete(p.id)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#D32F2F' }}><Trash2 size={18} /></button>
+                                    <div style={{ display: 'flex', gap: '10px' }}>
+                                        <button onClick={() => handleEditClick(p)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#1976D2' }}><Edit2 size={18} /></button>
+                                        <button onClick={() => handleDelete(p.id)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#D32F2F' }}><Trash2 size={18} /></button>
+                                    </div>
                                 </td>
                             </tr>
                         ))}
@@ -197,22 +315,30 @@ const CategoriesManager = () => {
     const [categories, setCategories] = useState<any[]>([]);
     const [name, setName] = useState('');
     const [kitchen, setKitchen] = useState('Cozinha Principal');
+    const [loading, setLoading] = useState(false);
 
     useEffect(() => { load(); }, []);
 
     const load = async () => {
-        const res = await fetch(`${API_URL}/categories`);
-        setCategories(await res.json());
+        try {
+            const rid = getRidParam();
+            const res = await fetch(`${API_URL}/categories${rid}`);
+            setCategories(await res.json());
+        } catch (error) {
+            console.error("Erro ao carregar categorias", error);
+        }
     };
 
     const handleSave = async () => {
-        if (!name) return alert("Nome obrigatório");
+        if (!name) return toast.warning("Nome obrigatório");
 
+        setLoading(true);
         try {
+            const restaurantId = getRestaurantId();
             const res = await fetch(`${API_URL}/categories`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, kitchen })
+                body: JSON.stringify({ name, kitchen, restaurantId })
             });
 
             if (!res.ok) {
@@ -221,18 +347,48 @@ const CategoriesManager = () => {
             }
 
             setName('');
-            load();
-            alert("Categoria salva com sucesso!");
+            await load(); // Aguarda carregar as categorias antes de dar o alerta
+            toast.success("Categoria salva com sucesso!");
         } catch (error: any) {
-            console.error(error);
-            alert(`Erro ao salvar categoria: ${error.message}`);
+            console.error("Erro completo:", error);
+            toast.error(`Erro ao salvar categoria: ${error.message}`);
+        } finally {
+            setLoading(false);
         }
     };
 
-    const handleDelete = async (id: number) => {
-        if (!confirm("Excluir categoria?")) return;
-        await fetch(`${API_URL}/categories/${id}`, { method: 'DELETE' });
-        load();
+    const handleDelete = (id: number) => {
+        toast.custom((t) => (
+            <div style={{ padding: '16px', borderRadius: '8px', background: 'white', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', width: '100%' }}>
+                <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: 600, color: '#0F172A' }}>Confirmar exclusão?</h4>
+                <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: '#64748B' }}>Tem certeza que deseja apagar a categoria?</p>
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                    <button
+                        onClick={() => toast.dismiss(t)}
+                        style={{ padding: '6px 12px', fontSize: '13px', borderRadius: '4px', border: '1px solid #E2E8F0', background: 'white', cursor: 'pointer' }}
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        onClick={async () => {
+                            toast.dismiss(t);
+                            const loadingToast = toast.loading('Excluindo...');
+                            try {
+                                const res = await fetch(`${API_URL}/categories/${id}`, { method: 'DELETE' });
+                                if (!res.ok) throw new Error();
+                                await load();
+                                toast.success('Categoria excluída', { id: loadingToast });
+                            } catch (error) {
+                                toast.error('Erro ao excluir', { id: loadingToast });
+                            }
+                        }}
+                        style={{ padding: '6px 12px', fontSize: '13px', borderRadius: '4px', border: 'none', background: '#EF4444', color: 'white', cursor: 'pointer' }}
+                    >
+                        Excluir
+                    </button>
+                </div>
+            </div>
+        ));
     };
 
     return (
@@ -260,8 +416,12 @@ const CategoriesManager = () => {
                         </div>
                     </div>
 
-                    <button onClick={handleSave} style={{ padding: '15px', backgroundColor: '#6200EE', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: 'pointer', marginTop: 10 }}>
-                        SALVAR CATEGORIA
+                    <button
+                        onClick={handleSave}
+                        disabled={loading}
+                        style={{ padding: '15px', backgroundColor: loading ? '#B39DDB' : '#6200EE', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer', marginTop: 10 }}
+                    >
+                        {loading ? 'SALVANDO...' : 'SALVAR CATEGORIA'}
                     </button>
                 </div>
             </div>
@@ -286,11 +446,12 @@ const CategoriesManager = () => {
 };
 
 const Input = ({ label, value, onChange, placeholder, type = 'text' }: any) => (
-    <div>
+    <div style={{ paddingBottom: '5px' }}>
         <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>{label.toUpperCase()}</label>
         <input
             type={type}
-            value={value} onChange={e => onChange(e.target.value)}
+            value={value}
+            onChange={e => onChange(e.target.value)}
             placeholder={placeholder}
             style={{ width: '100%', padding: '12px', marginTop: 5, border: '1px solid #CCC', borderRadius: 6, outline: 'none' }}
         />

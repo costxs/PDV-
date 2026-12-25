@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Store, MapPin, Phone, Mail, UtensilsCrossed } from 'lucide-react';
+import { useAlertStore } from '../store/useAlertStore';
 
 export function RestaurantRegistration() {
   const [formData, setFormData] = useState({
@@ -9,11 +10,12 @@ export function RestaurantRegistration() {
     email: '',
     cuisine: '',
   });
+  const { showAlert } = useAlertStore();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     console.log('Restaurant Registration Data:', formData);
-    alert('Restaurante registrado com sucesso! (Dados no console)');
+    showAlert('Restaurante registrado com sucesso! (Dados no console)');
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { TrendingUp, User, Calendar, Award } from 'lucide-react';
+import { API_URL } from '../config';
+import { getRidParam } from '../utils/auth';
 
 interface SalesData {
     id: string;
@@ -20,8 +22,8 @@ export const ReportsView = ({ theme }: { theme: any }) => {
 
     const fetchSales = async () => {
         try {
-            // Reusing the active sales endpoint for now, ideally should be a history endpoint
-            const res = await fetch('http://localhost:3001/cashier/active-sales');
+            const rid = getRidParam();
+            const res = await fetch(`${API_URL}/cashier/active-sales${rid}`);
             const data = await res.json();
             setSales(data);
         } catch (error) {
@@ -78,10 +80,9 @@ export const ReportsView = ({ theme }: { theme: any }) => {
 
     const fetchChartData = async () => {
         try {
-            const res = await fetch('http://localhost:3001/financial/evolution');
+            const rid = getRidParam();
+            const res = await fetch(`${API_URL}/financial/evolution${rid}`);
             const data = await res.json();
-            // Map data to match chart expected keys if necessary, or use directly
-            // Backend returns: { name: 'Jan', receita, despesas, lucro }
             setChartData(data);
         } catch (error) {
             console.error("Error loading chart data", error);

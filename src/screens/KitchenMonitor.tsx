@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Clock, CheckCircle, AlertCircle, ChefHat, ArrowRight, Settings } from 'lucide-react';
+import { useAlertStore } from '../store/useAlertStore';
 
-const API_URL = 'http://localhost:3001';
+import { API_URL } from '../config';
 
 interface OrderItem {
     id: number;
@@ -26,6 +27,7 @@ interface KitchenMonitorProps {
 
 export const KitchenMonitor = ({ onOpenSettings }: KitchenMonitorProps) => {
     const [orders, setOrders] = useState<Order[]>([]);
+    const { showAlert } = useAlertStore();
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
@@ -53,7 +55,7 @@ export const KitchenMonitor = ({ onOpenSettings }: KitchenMonitorProps) => {
             });
             fetchOrders(); // Refresh immediately
         } catch (error) {
-            alert("Erro ao atualizar status");
+            showAlert("Erro ao atualizar status");
         }
     };
 
@@ -83,7 +85,7 @@ export const KitchenMonitor = ({ onOpenSettings }: KitchenMonitorProps) => {
             <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#333' }}>Monitor da Cozinha</h1>
                 {onOpenSettings && (
-                    <button 
+                    <button
                         onClick={onOpenSettings}
                         style={{ padding: '10px', backgroundColor: 'white', borderRadius: '8px', border: '1px solid #ddd', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}
                     >

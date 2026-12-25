@@ -1,0 +1,7 @@
+backend/
+backend-py/
+tests/
+temp-backend-repo/
+dist-electron/
+supabase/
+*.md

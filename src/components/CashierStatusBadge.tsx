@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { getRidParam } from '../utils/auth';
 
-const API_URL = 'http://localhost:3001';
+import { API_URL } from '../config';
 
 interface CashierStatusBadgeProps {
     theme: any;
@@ -11,13 +12,12 @@ interface CashierStatusBadgeProps {
 export const CashierStatusBadge: React.FC<CashierStatusBadgeProps> = ({ theme, onClick, isActive }) => {
     const [isOpen, setIsOpen] = useState<boolean>(false);
 
-    // Verifica o status ao carregar e a cada 5 segundos (para manter atualizado)
     useEffect(() => {
         const checkStatus = async () => {
             try {
-                const res = await fetch(`${API_URL}/cashier/status`);
+                const rid = getRidParam();
+                const res = await fetch(`${API_URL}/cashier/status${rid}`);
                 const data = await res.json();
-                // Se retornar um objeto (não nulo), está aberto
                 setIsOpen(!!data);
             } catch (error) {
                 console.error("Erro ao checar status do caixa");
@@ -25,8 +25,6 @@ export const CashierStatusBadge: React.FC<CashierStatusBadgeProps> = ({ theme, o
         };
 
         checkStatus();
-
-        // Opcional: Atualiza a cada 10s para garantir que mude se fechar em outra aba
         const interval = setInterval(checkStatus, 10000);
         return () => clearInterval(interval);
     }, []);

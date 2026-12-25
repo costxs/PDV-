@@ -5,6 +5,7 @@ import {
 import {
     TrendingUp, TrendingDown, DollarSign, AlertCircle, FileText, Calendar, ArrowUpRight, ArrowDownRight, Plus, X
 } from 'lucide-react';
+import { API_URL } from '../config';
 
 export const FinancialAnalysisView = () => {
     const [kpiData, setKpiData] = useState({ revenue: 0, expenses: 0, profit: 0, margin: 0 });
@@ -24,10 +25,10 @@ export const FinancialAnalysisView = () => {
     const fetchData = async () => {
         try {
             const [kpiRes, evoRes, dreRes, payRes] = await Promise.all([
-                fetch('http://localhost:3001/financial/kpi'),
-                fetch('http://localhost:3001/financial/evolution'),
-                fetch('http://localhost:3001/financial/dre'),
-                fetch('http://localhost:3001/financial/payables')
+                fetch(`${API_URL}/financial/kpi`),
+                fetch(`${API_URL}/financial/evolution`),
+                fetch(`${API_URL}/financial/dre`),
+                fetch(`${API_URL}/financial/payables`)
             ]);
 
             setKpiData(await kpiRes.json());
@@ -45,7 +46,7 @@ export const FinancialAnalysisView = () => {
         if (!newExpense.description || !newExpense.amount || !newExpense.dueDate) return;
 
         try {
-            await fetch('http://localhost:3001/financial/payables', {
+            await fetch(`${API_URL}/financial/payables`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(newExpense)

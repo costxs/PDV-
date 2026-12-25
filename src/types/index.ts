@@ -30,3 +30,9 @@ export interface Order {
   created_at?: string;
   order_items?: OrderItem[];
 }
+
+export interface CartItem extends Product {
+  quantity: number;
+  status: 'draft' | 'confirmed';
+  notes?: string;
+}

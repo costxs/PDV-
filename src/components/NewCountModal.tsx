@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
 import { X, DollarSign, CreditCard, Smartphone, Calculator, CheckCircle, AlertTriangle, ThumbsUp } from 'lucide-react';
 
-export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSales }: any) => {
+export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSales, totalTips }: any) => {
     // --- ESTADOS ---
     const [moneyCount, setMoneyCount] = useState('');
     const [pixCount, setPixCount] = useState('');
     const [cardCount, setCardCount] = useState('');
+    const [tipsExpected, setTipsExpected] = useState<number | string>(totalTips || 0);
 
     // --- CÁLCULOS EM TEMPO REAL ---
 
     // 1. O que o sistema espera (Meta)
-    const totalExpected = Number(initialVal || 0) + Number(totalSales || 0);
+    const totalExpected = Number(initialVal || 0) + Number(totalSales || 0) + Number(tipsExpected || 0);
 
     // 2. O que o usuário contou (Realizado)
     const totalCounted = Number(moneyCount || 0) + Number(pixCount || 0) + Number(cardCount || 0);
@@ -30,7 +31,8 @@ export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSale
         onConfirm({
             valConfDinheiro: moneyCount,
             valConfPix: pixCount,
-            valConfCard: cardCount
+            valConfCard: cardCount,
+            valGorjetas: tipsExpected
         });
     };
 
@@ -67,6 +69,18 @@ export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSale
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#666', marginBottom: '10px' }}>
                             <span>Total de Vendas:</span>
                             <strong>{money(totalSales)}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', color: '#666', marginBottom: '10px' }}>
+                            <span>10% (Gorjetas):</span>
+                            <div style={{ display: 'flex', alignItems: 'center' }}>
+                                <span style={{ marginRight: '5px' }}>R$</span>
+                                <input 
+                                    type="number" 
+                                    value={tipsExpected} 
+                                    onChange={(e) => setTipsExpected(e.target.value)}
+                                    style={{ width: '80px', padding: '4px', borderRadius: '4px', border: '1px solid #CCC', textAlign: 'right' }}
+                                />
+                            </div>
                         </div>
                         <div style={{ borderTop: '1px dashed #DDD', paddingTop: '8px', display: 'flex', justifyContent: 'space-between', fontSize: '15px', color: '#333', fontWeight: 'bold' }}>
                             <span>Meta do Sistema (Esperado):</span>

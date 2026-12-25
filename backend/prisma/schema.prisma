@@ -3,41 +3,106 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = "file:./pdv.db"
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Restaurant {
+  id         Int        @id @default(autoincrement())
+  name       String
+  slug       String     @unique
+
+  users      User[]
+  products   Product[]
+  categories Category[]
+  orders     Order[]
+  cashiers   Cashier[]
+  kitchens   Kitchen[]
+  tables     Table[]
+  paymentMethods PaymentMethod[]
+  shifts     Shift[]
+  expenses   Expense[]
+}
+
+model Shift {
+  id           Int        @id @default(autoincrement())
+  name         String
+  startTime    String     // Format "HH:mm"
+  endTime      String     // Format "HH:mm"
+  restaurantId Int?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id])
+}
+
+model Table {
+  id           Int        @id @default(autoincrement())
+  number       Int
+  zone         String     @default("Salão Principal")
+  status       String     @default("free") // free, occupied, billing
+  shape        String     @default("square")
+
+  restaurantId Int
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  orders       Order[]
+
+  @@unique([number, restaurantId])
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  name         String
+  username     String
+  password     String
+  role         String     @default("WAITER")
+
+  restaurantId Int
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@unique([username, restaurantId])
 }
 
 model Cashier {
-  id          Int       @id @default(autoincrement())
-  openedAt    DateTime  @default(now())
-  closedAt    DateTime?
-  initialVal  Float
-  finalVal    Float?
-  status      String    @default("Aberto")
-  operator    String
-  orders      Order[]
+  id         Int       @id @default(autoincrement())
+  openedAt   DateTime  @default(now())
+  closedAt   DateTime?
+  initialVal Float
+  finalVal   Float?
+  finalCash  Float?
+  finalPix   Float?
+  finalCard  Float?
+  status     String    @default("Aberto")
+  operator   String
+  orders     Order[]
+
+  restaurantId Int?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id])
 }
 
 model Order {
-  id          Int         @id @default(autoincrement())
-  createdAt   DateTime    @default(now())
-  total       Float
-  status      String      @default("Finalizado") // Finalizado, Cancelado, PENDENTE
-  kitchenStatus String    @default("PENDING")    // PENDING, PREPARING, READY, DELIVERED
-  tableNum    Int?
-  clientName  String?
-  waiterId    String?   // ID do garçom no Supabase
+  id            Int      @id @default(autoincrement())
+  createdAt     DateTime @default(now())
+  total         Float
+  status        String   @default("Finalizado")
+  kitchenStatus String   @default("PENDING")
+  tableNum      Int?
+  clientName    String?
+  waiterId      String?
 
-  
-  // --- NOVOS CAMPOS DE PAGAMENTO ---
-  paidCash    Float    @default(0.0)
-  paidPix     Float    @default(0.0)
-  paidCard    Float    @default(0.0)
-  change      Float    @default(0.0) // Troco
-  
-  cashierId   Int?
-  cashier     Cashier?    @relation(fields: [cashierId], references: [id])
-  items       OrderItem[]
+  paidCash Float @default(0.0)
+  paidPix  Float @default(0.0)
+  paidCard Float @default(0.0)
+  change   Float @default(0.0)
+  tip      Float @default(0.0)
+
+  cashierId Int?
+  cashier   Cashier?    @relation(fields: [cashierId], references: [id])
+  items     OrderItem[]
+
+  tableId      Int?
+  table        Table?      @relation(fields: [tableId], references: [id])
+
+  restaurantId Int?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id])
 }
 
 model OrderItem {
@@ -45,7 +110,7 @@ model OrderItem {
   quantity  Int
   price     Float
   productId Int
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   orderId   Int
   order     Order   @relation(fields: [orderId], references: [id])
 }
@@ -54,18 +119,43 @@ model Product {
   id         Int         @id @default(autoincrement())
   name       String
   price      Float
-  cost       Float       @default(0.0) // Novo: Custo
-  code       String?     // Novo: Código do produto
+  cost       Float       @default(0.0)
+  code       String?
   categoryId Int?
-  category   Category?   @relation(fields: [categoryId], references: [id])
+  category   Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   items      OrderItem[]
+
+  restaurantId Int?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id])
 }
 
 model Category {
-  id       Int       @id @default(autoincrement())
-  name     String
-  kitchen  String?   // Novo: Impressora/Cozinha de destino
-  products Product[]
+  id         Int      @id @default(autoincrement())
+  name       String
+  kitchen    String?
+  kitchenId  Int?
+  kitchenRef Kitchen? @relation(fields: [kitchenId], references: [id])
+  products   Product[]
+
+  restaurantId Int?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id])
+}
+
+model Kitchen {
+  id           Int         @id @default(autoincrement())
+  name         String
+  restaurantId Int?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id])
+  categories   Category[]
+}
+
+model PaymentMethod {
+  id           Int         @id @default(autoincrement())
+  name         String
+  type         String      @default("CASH") // CASH, PIX, CARD, OTHER
+  active       Boolean     @default(true)
+  restaurantId Int?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id])
 }
 
 model Expense {
@@ -73,7 +163,20 @@ model Expense {
   description String
   amount      Float
   dueDate     DateTime
-  status      String   @default("PENDING") // PENDING, PAID
-  category    String   @default("OPERATIONAL") // OPERATIONAL, FINANCIAL, TAX
+  status      String   @default("PENDING")
+  category    String   @default("OPERATIONAL")
   createdAt   DateTime @default(now())
+
+  restaurantId Int?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id])
+
+  @@index([restaurantId])
+}
+
+model PrintRequest {
+  id        Int      @id @default(autoincrement())
+  tableNum  Int
+  orderId   Int
+  status    String   @default("pending") // pending, printed, failed
+  createdAt DateTime @default(now())
 }

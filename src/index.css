@@ -9,3 +9,47 @@
     font-family: 'Inter', sans-serif;
   }
 }
+
+@media print {
+  @page {
+    margin: 0 !important;
+    size: 58mm auto;
+    /* Mantemos isso para ele saber a largura da bobina */
+  }
+
+  /* Deixamos o Chrome calcular a altura naturalmente com 'auto' */
+  html,
+  body {
+    width: 58mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: white !important;
+  }
+
+  .cupom-container {
+    width: 48mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+    font-family: 'Courier New', Courier, monospace !important;
+    font-size: 11px !important;
+    color: black !important;
+    text-align: left !important;
+
+    /* Cortamos o mal pela raiz tirando o position absolute e deixando o fluxo normal */
+    position: relative !important;
+  }
+
+  /* Garantimos que as letras não tenham espaçamentos invisíveis */
+  .cupom-container * {
+    line-height: 1.1 !important;
+    margin-bottom: 2px !important;
+  }
+
+  /* Para esconder o resto do sistema (botões, menus), adicione a classe className="nao-imprimir" 
+     nas divs principais do seu React que não devem sair no papel */
+  .nao-imprimir {
+    display: none !important;
+  }
+}

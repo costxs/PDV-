@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, X, Search, Trash2, Smartphone, CheckSquare, Edit } from 'lucide-react';
-import { CloseTableModal } from '../components/CloseTableModal'; // Importe o modal novo
-
-const API_URL = 'http://localhost:3001';
+import { CloseTableModal } from '../components/CloseTableModal';
+import { QuantityModal } from '../components/QuantityModal';
+import { useAlertStore } from '../store/useAlertStore';
+import { API_URL } from '../config';
 
 export const TablesView: React.FC<any> = ({ theme }) => {
     // --- ESTADOS ---
@@ -10,12 +11,17 @@ export const TablesView: React.FC<any> = ({ theme }) => {
     const [openOrders, setOpenOrders] = useState<any[]>([]);
     const [products, setProducts] = useState<any[]>([]);
     const [categories, setCategories] = useState<string[]>([]);
+    const { showAlert } = useAlertStore();
 
     const [selectedTable, setSelectedTable] = useState<number | null>(null);
     const [cart, setCart] = useState<any[]>([]); // Apenas NOVOS itens
     const [existingItems, setExistingItems] = useState<any[]>([]); // Itens JÁ PEDIDOS (Read-only)
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
+
+    // Quantity Modal State
+    const [isQuantityModalVisible, setIsQuantityModalVisible] = useState(false);
+    const [selectedProductForQty, setSelectedProductForQty] = useState<any | null>(null);
 
     // Estado para o Modal de Fechamento (Pagar)
     const [isCloseTableModalOpen, setIsCloseTableModalOpen] = useState(false);
@@ -61,10 +67,24 @@ export const TablesView: React.FC<any> = ({ theme }) => {
         setCart([]); // Sempre começa com carrinho vazio para novos pedidos
     };
 
-    const addToCart = (product: any) => {
-        const newItem = { ...product, quantity: 1, tempId: Math.random() };
+    const handleProductClick = (product: any) => {
+        setSelectedProductForQty(product);
+        setIsQuantityModalVisible(true);
+    };
+
+    const handleConfirmAddItem = (quantity: number, observation?: string) => {
+        if (!selectedProductForQty) return;
+
+        const newItem = {
+            ...selectedProductForQty,
+            quantity,
+            observation,
+            tempId: Math.random()
+        };
         setCart([...cart, newItem]);
-        setIsModalOpen(false);
+        setIsQuantityModalVisible(false);
+        setSelectedProductForQty(null);
+        // setIsModalOpen(false); // Validar se deve fechar ou não
     };
 
     const updateQuantity = (tempId: number, delta: number) => {
@@ -97,10 +117,6 @@ export const TablesView: React.FC<any> = ({ theme }) => {
         // Pequeno delay para recarregar visualmente a mesa aberta
         setTimeout(() => {
             // Re-seleciona a mesa para atualizar a lista de itens existentes
-            // Na verdade, o loadData atualiza openOrders, mas precisamos atualizar existingItems
-            // Vamos fazer um hack rápido: fechar e abrir ou atualizar existingItems manualmente?
-            // Melhor: chamar um refresh específico.
-            // Como loadData é async, vamos esperar ele e depois atualizar existingItems
             refreshTableItems(selectedTable);
         }, 500);
     };
@@ -117,6 +133,31 @@ export const TablesView: React.FC<any> = ({ theme }) => {
             price: i.price
         })));
         setExistingItems(allItems);
+    };
+
+    const handleRequestBill = async () => {
+        if (!selectedTable) return;
+
+        const tableOrders = openOrders.filter((o: any) => o.tableNum === selectedTable);
+        const currentOrderId = tableOrders.length > 0 ? tableOrders[0].id : null;
+        if (!currentOrderId) {
+            showAlert("Nenhum pedido aberto nessa mesa.");
+            return;
+        }
+
+        try {
+            await fetch(`${API_URL}/print-requests`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    tableNum: selectedTable,
+                    orderId: currentOrderId
+                })
+            });
+            showAlert("Conta enviada ao Caixa!");
+        } catch (e) {
+            showAlert("Erro ao pedir conta.");
+        }
     };
 
     // Finalizar Mesa (Pagamento)
@@ -136,9 +177,9 @@ export const TablesView: React.FC<any> = ({ theme }) => {
             setIsCloseTableModalOpen(false);
             setSelectedTable(null); // Fecha sidebar
             loadData(); // Mesa fica verde
-            alert("Mesa fechada com sucesso!");
+            showAlert("Mesa fechada com sucesso!");
         } else {
-            alert("Erro ao fechar mesa.");
+            showAlert("Erro ao fechar mesa.");
         }
     };
 
@@ -176,8 +217,8 @@ export const TablesView: React.FC<any> = ({ theme }) => {
                                     color: 'white', transition: 'all 0.2s'
                                 }}
                             >
-                                <span style={{ fontSize: '28px', fontWeight: 'bold' }}>{num}</span>
-                                {hasOrder && <span style={{ fontSize: '12px', background: 'rgba(0,0,0,0.2)', padding: '2px 8px', borderRadius: 10 }}>R$ {total.toFixed(2)}</span>}
+                                <span style={{ fontSize: '20px', fontWeight: 'bold' }}>{num}</span>
+                                {hasOrder && <span style={{ fontSize: '11px', background: 'rgba(0,0,0,0.2)', padding: '2px 6px', borderRadius: 10 }}>R$ {total.toFixed(2)}</span>}
                             </div>
                         )
                     })}
@@ -293,9 +334,14 @@ export const TablesView: React.FC<any> = ({ theme }) => {
                             <span style={{ fontSize: '26px', fontWeight: 'bold' }}>R$ {totalTable.toFixed(2)}</span>
                         </div>
 
-                        {/* Botão FECHAR MESA (Abre o modal) */}
+                        {/* Botão FECHAR MESA (Abre o modal) e PEDIR CONTA */}
                         <div style={{ display: 'flex', gap: '10px' }}>
-                            <button style={{ background: '#555', border: 'none', borderRadius: 4, width: 50, color: 'white', cursor: 'pointer' }}>%</button>
+                            <button
+                                onClick={handleRequestBill}
+                                style={{ flex: 1, background: '#1976D2', border: 'none', borderRadius: 4, color: 'white', fontWeight: 'bold', cursor: 'pointer', padding: '14px', textTransform: 'uppercase', letterSpacing: 1 }}
+                            >
+                                Pedir Conta
+                            </button>
                             <button
                                 onClick={() => setIsCloseTableModalOpen(true)}
                                 style={{ flex: 1, padding: '14px', background: '#424242', border: '1px solid #555', borderRadius: '4px', color: 'white', fontWeight: 'bold', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: 1 }}
@@ -319,7 +365,7 @@ export const TablesView: React.FC<any> = ({ theme }) => {
                         <div style={{ flex: 1, overflowY: 'auto', padding: '10px' }}>
                             <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}><X cursor="pointer" onClick={() => setIsModalOpen(false)} /></div>
                             {products.filter(p => selectedCategory === 'Todos' || p.category?.name === selectedCategory).map(product => (
-                                <div key={product.id} onClick={() => addToCart(product)} style={{ padding: '15px', borderBottom: '1px solid #EEE', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <div key={product.id} onClick={() => handleProductClick(product)} style={{ padding: '15px', borderBottom: '1px solid #EEE', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                     <span>{product.name}</span>
                                     <strong>R$ {product.price.toFixed(2)}</strong>
                                 </div>
@@ -328,6 +374,14 @@ export const TablesView: React.FC<any> = ({ theme }) => {
                     </div>
                 </div>
             )}
+
+            <QuantityModal
+                isVisible={isQuantityModalVisible}
+                product={selectedProductForQty}
+                onConfirm={handleConfirmAddItem}
+                onCancel={() => setIsQuantityModalVisible(false)}
+                theme={theme}
+            />
 
             {/* MODAL DE PAGAMENTO (NOVO) */}
             {isCloseTableModalOpen && (

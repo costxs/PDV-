@@ -3,19 +3,26 @@ import {
   Utensils, BarChart3, Calculator, Search, Receipt,
   Package, User, Truck, FileText, DollarSign,
   Monitor, Smartphone, Settings, Bell, ChevronRight,
-  TrendingUp, Users, Filter, Calendar, ChevronDown, ExternalLink, Plus, X, Trash2, CheckSquare, Edit, Lock
+  TrendingUp, Users, Filter, Calendar, ChevronDown, ExternalLink, Plus, X, Trash2, CheckSquare, Edit, Lock, Printer, Minus, UserPlus, LogOut
 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { onServerEvent } from '../lib/events';
 import { CashierView } from './CashierView';
 import { ProductsView } from './ProductsView';
 import { KitchenMonitor } from './KitchenMonitor';
 import { CashierStatusBadge } from '../components/CashierStatusBadge';
 import { CloseTableModal } from '../components/CloseTableModal';
+import { QuantityModal } from '../components/QuantityModal';
 import { ReportsView } from './ReportsView';
 import { FinancialAnalysisView } from './FinancialAnalysisView';
-import TeamManagementView from '../views/TeamManagementView';
-import { printOrder } from '../utils/printer';
+import { SettingsView } from './SettingsView';
+import { printOrder, generateReceiptHtml, generateReceiptText, generateKitchenHTML, generateKitchenData, generatePosBillData, generatePosBillDataHTML } from '../utils/printer';
 import { Order, OrderItem } from '../types';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { AnimatedLogo } from '../components/AnimatedLogo';
+import Dock from '../components/Dock';
+import { toast } from 'sonner';
+import { getRidParam } from '../utils/auth';
+import { API_URL } from '../config';
 
 // --- Tipagem ---
 type TableStatus = 'free' | 'occupied' | 'reserved' | 'billing';
@@ -66,7 +73,7 @@ const initialTables: TableData[] = getTableConfig();
 // mockSales removido - usando dados reais da API na SalesView
 
 interface PDVScreenProps {
-  mode?: 'admin' | 'waiter' | 'customer';
+  mode?: 'admin' | 'waiter' | 'cashier' | 'customer';
   onOpenSettings?: () => void;
 }
 
@@ -82,6 +89,12 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
   // --- ESTADOS DO PEDIDO ---
   const [cart, setCart] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [billingTables, setBillingTables] = useState<number[]>([]);
+
+  // States for Quantity Modal
+  const [isQuantityModalVisible, setIsQuantityModalVisible] = useState(false);
+  const [selectedProductForQty, setSelectedProductForQty] = useState<any | null>(null);
+
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
@@ -90,9 +103,14 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
   const [isCloseTableModalOpen, setIsCloseTableModalOpen] = useState(false);
   const [waiterNames, setWaiterNames] = useState<Record<string, string>>({});
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentUserName, setCurrentUserName] = useState<string>('');
 
-  const currentOrder = selectedTable ? openOrders.find((o: any) => o.tableNum === selectedTable) : null;
-  const isLocked = mode === 'waiter' && currentOrder?.waiterId && currentOrder.waiterId !== currentUserId;
+  const currentOrders = selectedTable ? openOrders.filter((o: any) => o.tableNum === selectedTable) : [];
+  const isLocked = mode === 'waiter' && currentOrders.length > 0 && currentOrders[0].waiterId && currentOrders[0].waiterId !== currentUserId;
+
+  // --- PRINTERS STATE ---
+  const [printers, setPrinters] = useState<any[]>([]);
+  const [isPrinterModalOpen, setIsPrinterModalOpen] = useState(false);
 
   // Tema
   const theme = {
@@ -111,52 +129,105 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
     }
   };
 
-  const topMenuItems = [
-    { id: 'pdv', icon: <Utensils size={28} />, label: 'PDV' },
-    { id: 'dash', icon: <BarChart3 size={24} />, label: 'Dashboard' },
-    { id: 'calc', icon: <Calculator size={24} />, label: 'Calc' },
-    { id: 'search', icon: <Search size={24} />, label: 'Preço' },
-    { id: 'orders', icon: <Receipt size={24} />, label: 'Notas' },
-    { id: 'products', icon: <Package size={24} />, label: 'Produtos' },
-    { id: 'customers', icon: <User size={24} />, label: 'Clientes' },
-    { id: 'delivery', icon: <Truck size={24} />, label: 'Delivery' },
-    { id: 'reports', icon: <FileText size={24} />, label: 'Relat.' },
-    { id: 'cash', icon: <DollarSign size={24} />, label: 'Caixa' },
-    { id: 'kitchen', icon: <Monitor size={24} />, label: 'Cozinha' },
-    { id: 'app', icon: <Smartphone size={24} />, label: 'App' },
-    { id: 'settings', icon: <Settings size={24} />, label: 'Config' },
-  ];
+  let topMenuItems: any[] = [];
 
   if (mode === 'admin') {
-    topMenuItems.push({ id: 'team', icon: <Users size={24} />, label: 'Equipe' });
+    topMenuItems = [
+      { id: 'pdv', icon: <Utensils size={28} />, label: 'PDV' },
+      { id: 'dash', icon: <BarChart3 size={24} />, label: 'Dashboard' },
+      { id: 'calc', icon: <Calculator size={24} />, label: 'Calc' },
+      { id: 'search', icon: <Search size={24} />, label: 'Preço' },
+      { id: 'orders', icon: <Receipt size={24} />, label: 'Notas' },
+      { id: 'products', icon: <Package size={24} />, label: 'Produtos' },
+      { id: 'customers', icon: <User size={24} />, label: 'Clientes' },
+      { id: 'reports', icon: <FileText size={24} />, label: 'Relat.' },
+      { id: 'cash', icon: <DollarSign size={24} />, label: 'Caixa' },
+      { id: 'kitchen', icon: <Monitor size={24} />, label: 'Cozinha' },
+      { id: 'app', icon: <Smartphone size={24} />, label: 'App' },
+      { id: 'settings', icon: <Settings size={24} />, label: 'Config' },
+    ];
+  } else if (mode === 'waiter') {
+    topMenuItems = [
+      { id: 'pdv', icon: <Utensils size={28} />, label: 'PDV' },
+    ];
+  } else if (mode === 'cashier') {
+    topMenuItems = [
+      { id: 'pdv', icon: <Utensils size={28} />, label: 'PDV' },
+      { id: 'cash', icon: <DollarSign size={24} />, label: 'Caixa' },
+      { id: 'orders', icon: <Receipt size={24} />, label: 'Notas' },
+    ];
+  } else {
+    // Default / customer
+    topMenuItems = [
+      { id: 'pdv', icon: <Utensils size={28} />, label: 'PDV' },
+    ];
   }
-  // --- CARREGAMENTO ---
-  // --- CARREGAMENTO ---
+  // --- CARREGAMENTO E REALTIME ---
   useEffect(() => {
     loadData();
+
+    // Atualiza na hora quando pedidos ou impressões do restaurante mudam
+    const stopEvents = onServerEvent(() => loadData());
+
+    // Polling de segurança (Plano B) a cada 10 segundos
+    const pollInterval = setInterval(() => {
+      loadData();
+    }, 10000);
+
+    return () => {
+      stopEvents();
+      clearInterval(pollInterval);
+    };
   }, [activeTopTab, isModalOpen]);
 
   const loadData = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      setCurrentUserId(session?.user.id || null);
+      const userStr = localStorage.getItem('pdv_user');
+      let currentUserId = null;
+      let restaurantId: number | null = null;
 
-      const { data: profiles } = await supabase.from('profiles').select('id, name');
-      if (profiles) {
-        const map: Record<string, string> = {};
-        profiles.forEach(p => map[p.id] = p.name);
-        setWaiterNames(map);
+      if (userStr) {
+        try {
+          const user = JSON.parse(userStr);
+          currentUserId = user.id;
+          restaurantId = user.restaurantId;
+          setCurrentUserName(user.name?.split(' ')[0] || user.username || 'Usuário');
+        } catch (e) {
+          console.error("Erro ao fazer parse do usuário local");
+        }
       }
 
-      const resProd = await fetch('http://localhost:3001/products');
+      setCurrentUserId(currentUserId);
+
+      if (restaurantId) {
+        try {
+          const resUsers = await fetch(`${API_URL}/users/${restaurantId}`);
+          if (resUsers.ok) {
+            const users = await resUsers.json();
+            const map: Record<string, string> = {};
+            users.forEach((p: any) => map[p.id] = p.name);
+            setWaiterNames(map);
+          }
+        } catch (e) {
+          console.error("Erro ao carregar usuários da API", e);
+        }
+      }
+
+      const rid = restaurantId ? `?rid=${restaurantId}` : '';
+
+      const resProd = await fetch(`${API_URL}/products${rid}`);
       const dataProd = await resProd.json();
-      setProducts(dataProd);
 
-      const cats = ['Todos', ...new Set(dataProd.map((p: any) => p.category?.name || 'Geral'))];
-      setCategories(cats as string[]);
+      if (Array.isArray(dataProd)) {
+        setProducts(dataProd);
+        const cats = ['Todos', ...new Set(dataProd.map((p: any) => p.category?.name || 'Geral'))];
+        setCategories(cats as string[]);
+      } else {
+        console.error("Erro: API de produtos não retornou um array", dataProd);
+        setProducts([]);
+      }
 
-      // Adiciona timestamp para evitar cache
-      const resOrders = await fetch(`http://localhost:3001/orders/open?t=${Date.now()}`);
+      const resOrders = await fetch(`${API_URL}/orders/open${rid}&t=${Date.now()}`.replace('&t=', rid ? '&t=' : '?t='));
       const dataOrders = await resOrders.json();
       setOpenOrders(dataOrders);
     } catch (error) {
@@ -169,26 +240,51 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
     setSelectedTable(id);
     setHasUnsavedItems(false);
 
-    const existingOrder = openOrders.find((o: any) => o.tableNum === id);
+    const tableOrders = openOrders.filter((o: any) => o.tableNum === id);
 
-    if (existingOrder) {
-      const formattedCart = existingOrder.items.map((item: any) => ({
+    if (tableOrders.length > 0) {
+      const formattedCart = tableOrders.flatMap((o: any) => o.items.map((item: any) => ({
         ...item.product,
         quantity: item.quantity,
         tempId: Math.random(),
         saved: true
-      }));
+      })));
       setCart(formattedCart);
     } else {
       setCart([]);
     }
   };
 
-  const addToCart = (product: any) => {
-    const newItem = { ...product, quantity: 1, tempId: Math.random(), saved: false };
+  // 1. Triggered when clicking a product in the list
+  const handleProductClick = (product: any) => {
+    setSelectedProductForQty(product);
+    setIsQuantityModalVisible(true);
+    // Observe: We do NOT close isModalOpen yet, so the list stays visible in background
+  };
+
+  // 2. Triggered when confirming quantity in the modal
+  const handleConfirmAddItem = (quantity: number, observation?: string) => {
+    if (!selectedProductForQty) return;
+
+    const newItem = {
+      ...selectedProductForQty,
+      quantity,
+      observation,
+      tempId: Math.random(),
+      saved: false
+    };
+
     setCart([...cart, newItem]);
     setHasUnsavedItems(true);
-    setIsModalOpen(false);
+
+    // Close Modals
+    setIsQuantityModalVisible(false);
+    setSelectedProductForQty(null);
+
+    // If you want to close the product list as well:
+    // setIsModalOpen(false); 
+    // OR keep it open for "continue adding":
+    // setIsModalOpen(true);
   };
 
   const removeFromCart = (tempId: number) => {
@@ -209,18 +305,82 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
 
   const handleConfirmOrder = async () => {
     if (!selectedTable) return;
-    const total = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
 
-    await fetch('http://localhost:3001/orders', {
+    // Separa apenas os itens novos (não salvos) para imprimir na comanda e salvar
+    const newItems = cart.filter(i => !i.saved);
+    if (newItems.length === 0) return;
+
+    const totalNew = newItems.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+
+    const userStr = localStorage.getItem('pdv_user');
+    const restaurantId = userStr ? JSON.parse(userStr).restaurantId : null;
+
+    await fetch(`${API_URL}/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        tableNum: selectedTable, 
-        total,
-        items: cart.map(i => ({ id: i.id, quantity: i.quantity, price: i.price })),
-        waiterId: currentUserId 
+      body: JSON.stringify({
+        tableNum: selectedTable,
+        total: totalNew,
+        items: newItems.map(i => ({ id: i.id, quantity: i.quantity, price: i.price })),
+        waiterId: currentUserId,
+        restaurantId,
+        skipPrint: !!(window as any).electronAPI
       })
     });
+
+    // --- IMPRESSÃO DA COMANDA DE COZINHA ---
+    if (newItems.length > 0 && (window as any).electronAPI) {
+      const { printers } = useSettingsStore.getState();
+      const kitchenPrinters = printers.filter((p: any) => p.tableControl);
+
+      kitchenPrinters.forEach((printer: any) => {
+        const is80 = printer.paperSize === '80mm';
+        const options = {
+          tableNum: selectedTable,
+          items: newItems,
+          waiterName: currentUserName || 'Atendente',
+          paperSize: printer.paperSize || '58mm'
+        };
+
+        if (is80) {
+          const htmlStr = generateKitchenHTML(options as any);
+          console.log(`[PRINT] Enviando comanda (NATIVA HTML) para impressora: ${printer.printerName}`);
+          if ((window as any).electronAPI.print) {
+            (window as any).electronAPI.print(htmlStr, printer.printerName, printer.paperSize || '80mm')
+              .then((res: any) => {
+                if (res.success) {
+                  console.log('Comanda impressa:', res);
+                } else {
+                  console.error('Erro retornado pela impressora:', res.erro || res.error);
+                  toast.error(`🖨️ Impressora Cozinha: ${res.erro || res.error}`, { duration: 6000 });
+                }
+              })
+              .catch((err: any) => {
+                console.error('Erro de execução ao imprimir:', err);
+                toast.error('🖨️ Falha ao enviar comanda para a cozinha.', { duration: 6000 });
+              });
+          }
+        } else {
+          const dataToPrint = generateKitchenData(options as any);
+          console.log(`[PRINT] Enviando comanda via biblioteca (electron-pos-printer) para: ${printer.printerName}`);
+          if ((window as any).electronAPI.imprimirDadosPos) {
+            (window as any).electronAPI.imprimirDadosPos(dataToPrint, printer.printerName, printer.paperSize || '58mm')
+              .then((res: any) => {
+                if (res.success) {
+                  console.log('Comanda impressa:', res);
+                } else {
+                  console.error('Erro retornado pela impressora:', res.erro || res.error);
+                  toast.error(`🖨️ Impressora Cozinha: ${res.erro || res.error}`, { duration: 6000 });
+                }
+              })
+              .catch((err: any) => {
+                console.error('Erro de execução ao imprimir:', err);
+                toast.error('🖨️ Falha ao enviar comanda para a cozinha.', { duration: 6000 });
+              });
+          }
+        }
+      });
+    }
 
     // Atualiza visualmente
     const newCart = cart.map(i => ({ ...i, saved: true }));
@@ -229,31 +389,103 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
     loadData();
   };
 
-  const handleCloseTable = () => {
+
+  const handleCloseTable = async () => {
+    if (!selectedTable) return;
+
+    // --- VISUAL FEEDBACK: Change table color to purple (billing) ---
+    if (!billingTables.includes(selectedTable)) {
+      setBillingTables(prev => [...prev, selectedTable]);
+    }
+
+    // --- LÓGICA DE IMPRESSÃO IMEDIATA (CONFERÊNCIA) ---
+    console.log("Iniciando fechamento de mesa e impressão...");
+    try {
+      const { printers } = useSettingsStore.getState();
+      const tablePrinters = printers.filter(p => p.tableControl);
+
+      if (tablePrinters.length > 0 && (window as any).electronAPI) {
+        tablePrinters.forEach(printer => {
+          const is80 = printer.paperSize === '80mm';
+          const options = {
+            tableNum: selectedTable,
+            items: cart.map((item: any) => ({
+              name: item.name || 'Item',
+              quantity: Number(item.quantity) || 1,
+              price: Number(item.price) || 0
+            })),
+            orderId: currentOrders[0]?.id || selectedTable,
+            waiterName: currentUserName || 'Atendente',
+            createdDate: currentOrders[0]?.created_at || new Date(),
+            peopleCount: 1,
+            paperSize: printer.paperSize || '58mm'
+          };
+
+          if (is80) {
+            const htmlStr = generatePosBillDataHTML(options);
+            console.log(`[PRINT] Enviando conta (NATIVA HTML) para impressora: ${printer.printerName}`);
+            if ((window as any).electronAPI.print) {
+              (window as any).electronAPI.print(htmlStr, printer.printerName, printer.paperSize || '80mm')
+                .then((res: any) => {
+                  if (!res.success) {
+                    toast.error(`Erro na impressora '${printer.printerName}': ${res.erro || res.error}`);
+                  }
+                })
+                .catch((err: any) => console.error("Erro IPC Print:", err));
+            }
+          } else {
+            const dataToPrint = generatePosBillData(options);
+            console.log(`[PRINT] Enviando conta via biblioteca (electron-pos-printer) para: ${printer.printerName}`);
+            if ((window as any).electronAPI.imprimirDadosPos) {
+              (window as any).electronAPI.imprimirDadosPos(dataToPrint, printer.printerName, printer.paperSize || '58mm')
+                .then((res: any) => {
+                  if (!res.success) {
+                    toast.error(`Erro na impressora '${printer.printerName}': ${res.erro || res.error}`);
+                  }
+                })
+                .catch((err: any) => console.error("Erro IPC Print:", err));
+            }
+          }
+        });
+      }
+    } catch (err) {
+      console.error("Erro no fluxo de impressão:", err);
+    }
+
+    // SEMPRE abre o modal de fechamento, mesmo se a impressora falhar
     setIsCloseTableModalOpen(true);
   };
 
   const onConfirmPayment = async (paymentData: any) => {
+    const { printers } = useSettingsStore.getState();
     if (!selectedTable) return;
 
+    const userStr = localStorage.getItem('pdv_user');
+    const restaurantId = userStr ? JSON.parse(userStr).restaurantId : null;
+
     try {
-      const res = await fetch('http://localhost:3001/orders/close', {
+      const res = await fetch(`${API_URL}/orders/close`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tableNum: selectedTable,
+          restaurantId,
           ...paymentData
         })
       });
 
       if (res.ok) {
         const closedOrder = await res.json();
-        
+
         // 1. Fecha o Modal de Pagamento
         setIsCloseTableModalOpen(false);
 
         // 2. LIMPEZA TOTAL (Isso impede a mesa de "voltar")
         setCart([]); // Zera os itens da lateral
+
+        // Remove from billingTables since it's now closed/free
+        setBillingTables(prev => prev.filter(id => id !== selectedTable));
+
         setSelectedTable(null); // Fecha a barra lateral
         setHasUnsavedItems(false); // Remove botão de confirmar
 
@@ -262,47 +494,39 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
 
         // 4. IMPRIMIR RECIBO
         const totalAmount = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
-        
-        const orderToPrint: Order = {
-          id: closedOrder.id,
-          table_number: String(selectedTable),
-          status: 'completed',
-          total_amount: totalAmount,
-          created_at: closedOrder.created_at || new Date().toISOString()
-        };
 
-        const itemsToPrint: OrderItem[] = cart.map(item => ({
-          order_id: closedOrder.id,
-          product_id: item.id,
-          quantity: item.quantity,
-          price: item.price,
-          status: 'delivered', // Assumed since paying
-          product: {
-            id: item.id,
-            name: item.name,
-            price: item.price,
-            category: item.category?.name || 'Geral'
-          }
-        }));
+        // IMPRESSÃO MOVIDA PARA handleCloseTable (Ao clicar em fechar)
+        // A confirmação de pagamento apenas finaliza o pedido.
 
-        printOrder(orderToPrint, itemsToPrint);
+        // Mantém a impressão antiga como fallback ou para debug
+        // const orderToPrint: Order = { ... };
+        // printOrder(orderToPrint, itemsToPrint);
 
-        alert("Mesa fechada e valor enviado ao caixa!");
+        // alert removido pois causava bug de congelamento do touch/ui
       } else {
         const err = await res.json();
-        alert(`Erro: ${err.error || 'Falha ao fechar mesa'}`);
+        toast.error(`⚠️ ${err.error || 'Falha ao fechar mesa'}`, { duration: 6000 });
       }
     } catch (error) {
       console.error(error);
-      alert("Erro de conexão com o servidor.");
+      toast.error('⚠️ Erro de conexão com o servidor.', { duration: 6000 });
     }
   };
 
 
   // Helpers de Visualização
   const getTableStatus = (tableId: number) => {
-    const order = openOrders.find((o: any) => o.tableNum === tableId);
-    if (order) return { status: 'occupied', total: order.total, client: order.clientName };
+    const tableOrders = openOrders.filter((o: any) => o.tableNum === tableId);
+    const hasOrder = tableOrders.length > 0;
+    const totalOrders = tableOrders.reduce((acc: number, o: any) => acc + o.total, 0);
+    const clientName = hasOrder ? tableOrders[0].clientName : '';
+
+    // Check locally first for instant feedback
+    if (billingTables.includes(tableId)) {
+      return { status: 'billing', total: totalOrders, client: clientName };
+    }
+
+    if (hasOrder) return { status: 'occupied', total: totalOrders, client: clientName };
     return { status: 'free', total: 0, client: '' };
   };
 
@@ -324,40 +548,57 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'Inter, sans-serif', backgroundColor: theme.bgApp }}>
+    <div className="nao-imprimir" style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'Inter, sans-serif', backgroundColor: theme.bgApp }}>
 
       {/* 1. HEADER GLOBAL */}
       <header style={{ backgroundColor: theme.surface, height: '70px', display: 'flex', alignItems: 'center', borderBottom: '1px solid #E0E0E0', boxShadow: '0 2px 10px rgba(98, 0, 238, 0.1)' }}>
-        <div style={{ width: '140px', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid #EEEEEE', background: theme.primary }}>
-          <span style={{ fontFamily: 'Arial, sans-serif', fontSize: '24px', fontWeight: '900', color: 'white', letterSpacing: '1px' }}>PDV</span>
+        <div style={{ width: '200px', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid #EEEEEE', background: theme.surface }}>
+          <AnimatedLogo />
         </div>
-        <div style={{ display: 'flex', flex: 1, height: '100%', overflowX: 'auto' }}>
-          {topMenuItems.map((item) => {
-            const isActive = activeTopTab === item.id;
-            return (
-              <button
-                key={item.id} onClick={() => setActiveTopTab(item.id)}
-                style={{
-                  border: 'none', background: isActive ? 'rgba(98, 0, 238, 0.1)' : 'transparent',
-                  width: isActive ? '80px' : '70px', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  cursor: 'pointer', color: isActive ? theme.primary : theme.iconGray, transition: 'all 0.2s', borderRight: '1px solid #F5F5F5', position: 'relative'
-                }}
-              >
-                {item.icon}
-                {isActive && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 3, background: theme.primary }} />}
-              </button>
-            );
-          })}
+        <div style={{ display: 'flex', flex: 1, height: '100%', overflowX: 'auto', alignItems: 'center', paddingLeft: '10px' }}>
+          <Dock
+            items={topMenuItems.map((item) => {
+              const hasNotification = item.id === 'kitchen' && openOrders.some((o: any) => o.kitchenStatus === 'READY');
+              return {
+                icon: (
+                  <div style={{ position: 'relative' }}>
+                    {item.icon}
+                    {hasNotification && (
+                      <span style={{ position: 'absolute', top: -5, right: -5, width: 8, height: 8, backgroundColor: '#FF5252', borderRadius: '50%' }} />
+                    )}
+                  </div>
+                ),
+                label: item.label,
+                onClick: () => setActiveTopTab(item.id)
+              };
+            })}
+            activeItem={topMenuItems.find(i => i.id === activeTopTab)?.label}
+            panelHeight={60}
+            baseItemSize={45}
+            magnification={70}
+          />
         </div>
-        <div style={{ padding: '0 20px', display: 'flex', alignItems: 'center', gap: '15px', borderLeft: '1px solid #EEEEEE' }}>
+        <div style={{ padding: '0 20px', display: 'flex', alignItems: 'center', gap: '20px', borderLeft: '1px solid #EEEEEE' }}>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '12px', fontWeight: 'bold', color: theme.textMain }}>21:22</div>
-            <div style={{ fontSize: '11px', color: theme.primary }}>Douglas</div>
+            <div style={{ fontSize: '11px', color: theme.primary, fontWeight: 'bold' }}>{currentUserName || 'Logado'}</div>
           </div>
           <div style={{ position: 'relative', cursor: 'pointer' }}>
             <Bell size={20} color={theme.iconGray} />
             <span style={{ position: 'absolute', top: 0, right: 0, width: 8, height: 8, backgroundColor: theme.primary, borderRadius: '50%' }} />
           </div>
+          <button
+            onClick={() => {
+              localStorage.removeItem('pdv_user');
+              localStorage.removeItem('pdv_token');
+              window.location.reload();
+            }}
+            title="Sair (Logout)"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.iconGray, display: 'flex', alignItems: 'center', transition: 'color 0.2s' }}
+            onMouseEnter={e => e.currentTarget.style.color = '#FF5252'}
+            onMouseLeave={e => e.currentTarget.style.color = theme.iconGray}
+          >
+            <LogOut size={20} />
+          </button>
         </div>
       </header>
 
@@ -392,160 +633,202 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                 ))}
               </div>
             </main>
-            <aside style={{ width: '400px', backgroundColor: 'white', borderLeft: '1px solid #E0E0E0', display: 'flex', flexDirection: 'column' }}>
+            <aside style={{ width: '400px', backgroundColor: '#1F1D2B', borderLeft: '1px solid #2D303E', display: 'flex', flexDirection: 'column', color: 'white' }}>
               {selectedTable ? (
                 <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                  {/* Header da Mesa (VERMELHO) */}
-                  <div style={{ padding: '15px 20px', backgroundColor: isLocked ? '#607D8B' : (cart.length > 0 ? '#FFC107' : '#4CAF50'), color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <button onClick={() => setSelectedTable(null)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'white' }}><ChevronRight style={{ transform: 'rotate(180deg)' }} /></button>
-                      <div>
-                        <h2 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>MESA {selectedTable}</h2>
-                        {isLocked && (
-                          <div style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                            <Lock size={12} />
-                            Atendido por {waiterNames[currentOrder?.waiterId] || 'Outro Garçom'}
-                          </div>
-                        )}
-                        {!isLocked && currentOrder?.waiterId && (
-                           <div style={{ fontSize: '11px', opacity: 0.8 }}>
-                             Garçom: {waiterNames[currentOrder.waiterId] || '...'}
-                           </div>
-                        )}
+
+                  {/* --- HEADER --- */}
+                  <div style={{ padding: '24px 24px 10px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <h2 style={{ fontSize: '28px', fontWeight: 'bold', margin: '0 0 4px 0', color: 'white', letterSpacing: '0.5px' }}>MESA {selectedTable}</h2>
+                      <div style={{ fontSize: '13px', color: '#92909A' }}>
+                        1 pessoas, {new Date().toLocaleDateString('pt-BR')} {new Date().toLocaleTimeString('pt-BR')}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                      <button style={{ background: 'rgba(255,255,255,0.2)', border: 'none', padding: '8px', borderRadius: '4px', color: 'white', cursor: 'pointer' }}><Smartphone size={18} /></button>
-                      <button style={{ background: 'rgba(255,255,255,0.2)', border: 'none', padding: '8px', borderRadius: '4px', color: 'white', cursor: 'pointer' }}><CheckSquare size={18} /></button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{
+                        width: '40px', height: '40px', borderRadius: '8px',
+                        backgroundColor: isLocked ? '#FF5252' : '#25D366',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        boxShadow: '0 4px 12px rgba(37, 211, 102, 0.2)'
+                      }}>
+                        {isLocked ? <Lock size={20} color="white" /> : <Smartphone size={20} color="white" />}
+                      </div>
+                      <button
+                        onClick={() => setIsModalOpen(true)}
+                        style={{
+                          padding: '0 12px',
+                          height: '40px',
+                          background: 'linear-gradient(135deg, #E2B568 0%, #C5A466 100%)',
+                          border: 'none',
+                          borderRadius: '8px',
+                          color: '#1F1D2B',
+                          fontSize: '12px',
+                          fontWeight: 'bold',
+                          cursor: 'pointer',
+                          boxShadow: '0 4px 12px rgba(197, 164, 102, 0.2)',
+                          textTransform: 'uppercase',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        NOVO PEDIDO
+                      </button>
                     </div>
                   </div>
 
-                  {/* Info Cliente */}
-                  <div style={{ padding: '10px 20px', borderBottom: '1px solid #EEE', fontSize: '13px', color: '#666' }}>
-                    1 pessoas, {new Date().toLocaleDateString('pt-BR')} {new Date().toLocaleTimeString('pt-BR')}
+                  {/* --- SEARCH --- */}
+                  <div style={{ padding: '10px 24px 20px 24px' }}>
+                    <div style={{
+                      backgroundColor: '#2D303E', borderRadius: '8px', padding: '0 15px', height: '48px',
+                      display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #393C49'
+                    }}>
+                      <Search size={20} color="#ABBBC2" />
+                      <input
+                        type="text"
+                        placeholder="Buscar produto..."
+                        onFocus={() => setIsModalOpen(true)}
+                        style={{
+                          background: 'transparent', border: 'none', color: 'white', width: '100%',
+                          height: '100%', fontSize: '14px', outline: 'none'
+                        }}
+                      />
+                    </div>
                   </div>
 
-                  {/* Botão Adicionar */}
-                  {!isLocked ? (
-                    <div style={{ padding: '15px', backgroundColor: '#9E9E9E', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                      <div style={{ color: 'white', fontWeight: 'bold', fontSize: '14px' }}>ADICIONAR</div>
-                      <div style={{ display: 'flex', gap: '10px' }}>
-                        <button
-                          onClick={() => setIsModalOpen(true)}
-                          style={{
-                            backgroundColor: '#FF9800', color: 'white', border: 'none', borderRadius: '4px',
-                            width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                          }}
-                        >
-                          <Plus size={24} />
-                        </button>
-                        <div style={{ flex: 1, backgroundColor: 'white', borderRadius: '4px', display: 'flex', alignItems: 'center', padding: '0 10px' }}>
-                          <input
-                            type="text"
-                            placeholder="Buscar produto..."
-                            style={{ border: 'none', outline: 'none', width: '100%', fontSize: '14px' }}
-                            onFocus={() => setIsModalOpen(true)}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={{ padding: '15px', backgroundColor: '#CFD8DC', color: '#546E7A', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                       <Lock size={16} />
-                       Você não pode adicionar itens nesta mesa.
-                    </div>
-                  )}
+                  {/* --- CURRENT ORDER TITLE --- */}
+                  <div style={{ padding: '0 24px', marginBottom: '10px' }}>
+                    <h3 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0, color: 'white' }}>Current Order</h3>
+                  </div>
 
-                  {/* Lista de Itens (AMARELO) */}
-                  <div style={{ flex: 1, overflowY: 'auto', padding: '0' }}>
+                  {/* --- LIST HEADER --- */}
+                  <div style={{
+                    padding: '0 24px 10px 24px', display: 'grid', gridTemplateColumns: '2fr 1.5fr 1fr',
+                    fontSize: '13px', color: '#92909A', borderBottom: '1px solid #393C49'
+                  }}>
+                    <div>Product</div>
+                    <div style={{ textAlign: 'center' }}>Quantity</div>
+                    <div style={{ textAlign: 'right' }}>Price</div>
+                  </div>
+
+                  {/* --- LISTA DE ITENS --- */}
+                  <div style={{ flex: 1, overflowY: 'auto', padding: '10px 24px' }}>
                     {cart.length === 0 ? (
-                      <div style={{ textAlign: 'center', color: '#999', marginTop: '50px' }}>Nenhum item na mesa</div>
+                      <div style={{ textAlign: 'center', color: '#555', marginTop: '50px' }}>Nenhum item na mesa</div>
                     ) : (
                       cart.map((item, index) => (
                         <div key={index} style={{
-                          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                          padding: '12px 20px',
-                          backgroundColor: item.saved ? 'white' : '#FFF9C4', // Branco se salvo, Amarelo se novo
-                          borderBottom: '1px solid #EEE',
-                          marginBottom: '1px'
+                          marginBottom: '15px', paddingBottom: '15px', borderBottom: '1px solid #2D303E'
                         }}>
-
-                          {/* Controles de Qtd (Só aparece se não estiver salvo) */}
-                          {item.saved ? (
-                            <div style={{ fontWeight: 'bold', color: '#333', width: '60px' }}>{item.quantity}x</div>
-                          ) : (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                              <button onClick={() => updateQuantity(item.tempId, -1)} style={{ width: '25px', height: '25px', border: '1px solid #CCC', background: 'transparent', cursor: 'pointer', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#666' }}>-</button>
-                              <span style={{ fontWeight: 'bold', width: '20px', textAlign: 'center', color: '#333' }}>{item.quantity}</span>
-                              <button onClick={() => updateQuantity(item.tempId, 1)} style={{ width: '25px', height: '25px', border: '1px solid #CCC', background: 'transparent', cursor: 'pointer', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#666' }}>+</button>
+                          {/* Top Row: Name and Price */}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                            <div style={{ color: 'white', fontWeight: '500', fontSize: '15px', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {item.name}
                             </div>
-                          )}
-
-                          <div style={{ flex: 1, marginLeft: '15px' }}>
-                            <div style={{ fontWeight: 'bold', fontSize: '14px', color: '#333' }}>{item.name}</div>
+                            <div style={{ color: 'white', fontWeight: 'bold' }}>
+                              R$ {(item.price * item.quantity).toFixed(2)}
+                            </div>
                           </div>
 
-                          <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: '15px' }}>
-                            <div style={{ fontWeight: 'bold', color: '#333' }}>R$ {(item.price * item.quantity).toFixed(2)}</div>
-                            {!item.saved && (
-                              <button onClick={() => removeFromCart(item.tempId)} style={{ background: 'none', border: 'none', color: '#AAA', cursor: 'pointer' }}><Trash2 size={16} /></button>
-                            )}
+                          {/* Bottom Row: Controls */}
+                          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 1fr', alignItems: 'center' }}>
+                            <div style={{ fontSize: '12px', color: '#92909A' }}>
+                              {item.saved ? 'Enviado' : 'Novo'}
+                            </div>
+
+                            {/* Quantity Controls */}
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                              {!item.saved ? (
+                                <>
+                                  <button onClick={() => updateQuantity(item.tempId, -1)} style={{
+                                    width: '28px', height: '28px', backgroundColor: '#2D303E', border: '1px solid #393C49',
+                                    borderRadius: '6px', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                  }}><Minus size={14} /></button>
+                                  <span style={{ fontWeight: 'bold', fontSize: '14px', minWidth: '20px', textAlign: 'center' }}>{item.quantity}</span>
+                                  <button onClick={() => updateQuantity(item.tempId, 1)} style={{
+                                    width: '28px', height: '28px', backgroundColor: '#2D303E', border: '1px solid #393C49',
+                                    borderRadius: '6px', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                  }}><Plus size={14} /></button>
+                                </>
+                              ) : (
+                                <span style={{ color: '#92909A', fontWeight: 'bold' }}>x{item.quantity}</span>
+                              )}
+                            </div>
+
+                            <div style={{ textAlign: 'right' }}>
+                              {!item.saved && (
+                                <button onClick={() => removeFromCart(item.tempId)} style={{
+                                  background: 'transparent', border: '1px solid #FF5252', borderRadius: '6px', width: '28px', height: '28px',
+                                  color: '#FF5252', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
+                                }}><Trash2 size={14} /></button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       ))
                     )}
                   </div>
 
-                  {/* Total para confirmar */}
-                  <div style={{ padding: '10px 20px', backgroundColor: '#F5F5F5', borderTop: '1px solid #DDD', fontSize: '14px', color: '#333' }}>
-                    Total para confirmar: R${cart.filter(i => !i.saved).reduce((acc, item) => acc + (item.price * item.quantity), 0).toFixed(2)}
-                  </div>
+                  {/* --- FOOTER --- */}
+                  <div style={{ backgroundColor: '#1F1D2B', borderTop: '1px solid #393C49', padding: '24px' }}>
 
-                  {/* Botões de Ação (Confirmar / Cancelar) */}
-                  {hasUnsavedItems && (
-                    <div style={{ padding: '15px 20px', display: 'flex', justifyContent: 'flex-end', gap: '10px', backgroundColor: 'white' }}>
-                      <button style={{ padding: '10px 20px', border: '1px solid #DDD', background: 'white', borderRadius: '4px', cursor: 'pointer' }}>Cancelar</button>
-                      <button onClick={handleConfirmOrder} style={{ padding: '10px 20px', border: 'none', background: '#FF9800', color: 'white', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>Confirme</button>
-                    </div>
-                  )}
+                    {/* Unsaved Total */}
+                    {hasUnsavedItems && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px', color: '#ABBBC2', fontSize: '14px' }}>
+                        <span>Total para confirmar:</span>
+                        <span>R$ {cart.filter(i => !i.saved).reduce((acc, item) => acc + (item.price * item.quantity), 0).toFixed(2)}</span>
+                      </div>
+                    )}
 
-                  {/* Rodapé Total e Fechar Mesa */}
-                  <div style={{ backgroundColor: '#545454', color: 'white', padding: '0' }}>
-                    <div style={{ padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #666' }}>
-                      <span style={{ fontSize: '16px' }}>Total:</span>
-                      <span style={{ fontSize: '24px', fontWeight: 'bold' }}>R$ {cart.reduce((acc, item) => acc + (item.price * item.quantity), 0).toFixed(2)}</span>
+                    {/* Main Total */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '20px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <span style={{ color: '#ABBBC2', fontSize: '14px', marginBottom: '5px' }}>Total</span>
+                        <span style={{ fontSize: '32px', fontWeight: 'bold', color: 'white' }}>
+                          R$ {cart.reduce((acc, item) => acc + (item.price * item.quantity), 0).toFixed(2)}
+                        </span>
+                      </div>
                     </div>
-                    <div style={{ padding: '15px 20px', display: 'flex', gap: '10px' }}>
-                      <button style={{ width: '50px', height: '40px', background: '#9E9E9E', border: 'none', borderRadius: '4px', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>%</button>
-                      <button
-                        onClick={() => !isLocked && handleCloseTable()}
-                        style={{
-                          flex: 1, height: '40px',
-                          background: isLocked ? '#CFD8DC' : '#424242',
-                          color: isLocked ? '#90A4AE' : 'white',
-                          border: 'none', borderRadius: '4px', cursor: isLocked ? 'not-allowed' : 'pointer', fontWeight: 'bold', textTransform: 'uppercase',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px'
-                        }}
-                        disabled={isLocked}
-                      >
-                        {isLocked && <Lock size={16} />}
-                        {isLocked ? 'Bloqueado' : 'Fechar mesa'}
-                      </button>
-                    </div>
+
+                    {/* Actions */}
+                    {hasUnsavedItems ? (
+                      <div style={{ display: 'flex', gap: '15px' }}>
+                        <button style={{
+                          flex: 1, height: '50px', backgroundColor: '#2D303E', border: '1px solid #393C49', borderRadius: '8px',
+                          color: '#EA7C69', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px'
+                        }}>Cancelar</button>
+                        <button onClick={handleConfirmOrder} style={{
+                          flex: 1, height: '50px', backgroundColor: '#EA7C69', border: 'none', borderRadius: '8px',
+                          color: 'white', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px', boxShadow: '0 8px 24px rgba(234, 124, 105, 0.3)'
+                        }}>Confirmar Pedido</button>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: '15px' }}>
+                        <button style={{
+                          width: '50px', height: '50px', backgroundColor: '#2D303E', border: '1px solid #393C49', borderRadius: '8px',
+                          color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                        }}>%</button>
+                        <button
+                          onClick={() => !isLocked && handleCloseTable()}
+                          disabled={isLocked}
+                          style={{
+                            flex: 1, height: '50px', backgroundColor: '#C5A466', border: 'none', borderRadius: '8px',
+                            color: '#1F1D2B', fontWeight: 'bold', cursor: isLocked ? 'not-allowed' : 'pointer', fontSize: '14px', textTransform: 'uppercase',
+                            opacity: isLocked ? 0.5 : 1
+                          }}>
+                          {isLocked ? 'Bloqueado' : 'Fechar Mesa'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
-                <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#F5F5F5', borderRadius: '8px', padding: '10px 16px', border: '1px solid #E0E0E0' }}>
-                    <Search size={18} color="#9E9E9E" />
-                    <input type="text" placeholder="Buscar mesa..." style={{ background: 'transparent', border: 'none', color: theme.textMain, marginLeft: '10px', width: '100%', outline: 'none', fontSize: '14px' }} />
+                <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+                  <div style={{ width: '80px', height: '80px', borderRadius: '50%', backgroundColor: '#2D303E', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Utensils size={32} color="#C5A466" />
                   </div>
-                  <div>
-                    <h3 style={{ fontSize: '13px', fontWeight: '700', color: theme.textSecondary, marginBottom: '12px', textTransform: 'uppercase' }}>Resumo {activeZone}</h3>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                      <StatCard icon={<TrendingUp size={18} color={theme.status.free} />} label="Vendas" value="R$ 4.2k" />
-                      <StatCard icon={<Users size={18} color={theme.status.occupied} />} label="Pessoas" value={filteredTables.filter(t => t.status === 'occupied').length * 3} />
-                    </div>
+                  <div style={{ textAlign: 'center' }}>
+                    <h3 style={{ color: 'white', margin: '0 0 10px 0' }}>Nenhuma Mesa Selecionada</h3>
+                    <p style={{ color: '#92909A', margin: 0 }}>Selecione uma mesa para ver os pedidos</p>
                   </div>
                 </div>
               )}
@@ -554,6 +837,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
             {/* --- MODAL DE PRODUTOS --- */}
             {isModalOpen && (
               <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.7)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
+                {/* ... existing modal code, but I'll replace the BLOCK start and end */}
                 <div style={{ width: '900px', height: '600px', backgroundColor: 'white', borderRadius: '8px', display: 'flex', overflow: 'hidden', boxShadow: '0 20px 50px rgba(0,0,0,0.5)' }}>
 
                   {/* Esquerda: Categorias */}
@@ -584,12 +868,12 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                     </div>
 
                     <div style={{ flex: 1, padding: '0', overflowY: 'auto' }}>
-                      {products
+                      {Array.isArray(products) && products
                         .filter(p => selectedCategory === 'Todos' || p.category?.name === selectedCategory)
                         .map(product => (
                           <div
                             key={product.id}
-                            onClick={() => addToCart(product)}
+                            onClick={() => handleProductClick(product)}
                             style={{
                               padding: '15px 20px', borderBottom: '1px solid #EEE', cursor: 'pointer',
                               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
@@ -618,6 +902,14 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
               </div>
             )}
 
+            <QuantityModal
+              isVisible={isQuantityModalVisible}
+              product={selectedProductForQty}
+              onConfirm={handleConfirmAddItem}
+              onCancel={() => setIsQuantityModalVisible(false)}
+              theme={theme}
+            />
+
             {/* --- MODAL DE FECHAR MESA --- */}
             {isCloseTableModalOpen && selectedTable && (
               <CloseTableModal
@@ -631,6 +923,8 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
               />
             )}
 
+
+
           </div>
         </>
       ) : activeTopTab === 'products' ? (
@@ -641,11 +935,50 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
         <ReportsView theme={theme} />
       ) : activeTopTab === 'calc' ? (
         <FinancialAnalysisView />
-      ) : activeTopTab === 'team' ? (
-        <TeamManagementView />
+      ) : activeTopTab === 'settings' ? (
+        <SettingsView />
+      ) : activeTopTab === 'orders' ? (
+        <DashboardRouter theme={theme} defaultModule="sales" />
+      ) : activeTopTab === 'cash' ? (
+        <DashboardRouter theme={theme} defaultModule="cashier" />
       ) : (
         // === VIEW 2: HISTÓRICO DE VENDAS (NOVA TELA) ===
-        <DashboardRouter theme={theme} />
+        <DashboardRouter theme={theme} defaultModule="sales" />
+      )}
+
+      {/* --- MODAL DE IMPRESSORAS --- */}
+      {isPrinterModalOpen && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.7)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1100 }}>
+          <div style={{ width: '500px', backgroundColor: 'white', borderRadius: '8px', padding: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0 }}>Impressoras Disponíveis</h3>
+              <button onClick={() => setIsPrinterModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
+            </div>
+
+            <div style={{ maxHeight: '300px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {printers.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '20px', color: '#666' }}>Nenhuma impressora encontrada.</div>
+              ) : (
+                printers.map((p, idx) => (
+                  <div key={idx} style={{ padding: '10px', border: '1px solid #EEE', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <Printer size={20} color={p.isDefault ? '#6200EE' : '#666'} />
+                      <div>
+                        <div style={{ fontWeight: 'bold' }}>{p.name}</div>
+                        <div style={{ fontSize: '12px', color: '#888' }}>{p.description || 'Sem descrição'}</div>
+                      </div>
+                    </div>
+                    {p.isDefault && <span style={{ background: '#E0E0E0', padding: '2px 6px', borderRadius: '4px', fontSize: '10px' }}>Padrão</span>}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '10px', borderTop: '1px solid #EEE' }}>
+              <button onClick={() => setIsPrinterModalOpen(false)} style={{ padding: '10px 20px', background: '#6200EE', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>OK</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -653,8 +986,12 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
 
 // --- COMPONENTE ROTEADOR DO DASHBOARD (COM VISUAL PÍLULA) ---
 
-const DashboardRouter = ({ theme }: { theme: any }) => {
-  const [activeModule, setActiveModule] = useState<'sales' | 'cashier'>('sales');
+const DashboardRouter = ({ theme, defaultModule = 'sales' }: { theme: any, defaultModule?: 'sales' | 'cashier' | 'tips' }) => {
+  const [activeModule, setActiveModule] = useState<'sales' | 'cashier' | 'tips'>(defaultModule);
+
+  useEffect(() => {
+    setActiveModule(defaultModule);
+  }, [defaultModule]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, backgroundColor: '#F0F2F5' }}>
@@ -673,7 +1010,7 @@ const DashboardRouter = ({ theme }: { theme: any }) => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '15px', height: '100%' }}>
           {/* Título da Seção Atual */}
           <div style={{ fontSize: '22px', fontWeight: 'bold', marginRight: '15px', color: theme.textMain }}>
-            {activeModule === 'sales' ? 'Visão Geral' : 'Controle de Caixa'}
+            {activeModule === 'sales' ? 'Visão Geral' : activeModule === 'tips' ? 'Gorjetas' : 'Controle de Caixa'}
           </div>
 
           {/* Abas de Pílula */}
@@ -691,7 +1028,12 @@ const DashboardRouter = ({ theme }: { theme: any }) => {
           />
 
           <DashboardPillTab label="Movimentação" isActive={false} onClick={() => { }} theme={theme} />
-          <DashboardPillTab label="Gorjetas" isActive={false} onClick={() => { }} theme={theme} />
+          <DashboardPillTab
+            label="Gorjetas"
+            isActive={activeModule === 'tips'}
+            onClick={() => setActiveModule('tips')}
+            theme={theme}
+          />
 
         </div>
 
@@ -719,8 +1061,122 @@ const DashboardRouter = ({ theme }: { theme: any }) => {
       <div style={{ padding: '24px', flex: 1, overflowY: 'auto' }}>
         {activeModule === 'sales' ? (
           <SalesView theme={theme} />
+        ) : activeModule === 'tips' ? (
+          <TipsView theme={theme} />
         ) : (
           <CashierView theme={theme} />
+        )}
+      </div>
+    </div>
+  );
+};
+
+// --- VIEW DE GORJETAS ---
+const TipsView = ({ theme }: any) => {
+  const [tipsData, setTipsData] = useState<{ total: number, byWaiter: any[] }>({ total: 0, byWaiter: [] });
+  const [loading, setLoading] = useState(true);
+  const [shifts, setShifts] = useState<any[]>([]);
+  const [selectedShift, setSelectedShift] = useState<any>(null);
+
+  useEffect(() => {
+    fetchShifts();
+  }, []);
+
+  useEffect(() => {
+    fetchTips();
+  }, [selectedShift]);
+
+  const fetchShifts = async () => {
+    try {
+      const rid = getRidParam();
+      const res = await fetch(`${API_URL}/shifts${rid}`);
+      const data = await res.json();
+      setShifts(data);
+    } catch (error) {
+      console.error("Erro ao buscar jornadas", error);
+    }
+  };
+
+  const fetchTips = async () => {
+    try {
+      setLoading(true);
+      const rid = getRidParam();
+      const shiftParams = selectedShift ? `&start=${selectedShift.startTime}&end=${selectedShift.endTime}` : '';
+      const res = await fetch(`${API_URL}/cashier/tips${rid}${shiftParams}`);
+      const data = await res.json();
+      setTipsData(data);
+    } catch (error) {
+      console.error("Erro ao buscar gorjetas", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '800px', margin: '0 auto' }}>
+      {/* SELETOR DE JORNADA */}
+      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center', backgroundColor: 'white', padding: '15px', borderRadius: '8px', border: '1px solid #EEE' }}>
+          <span style={{ fontSize: '12px', color: '#888', fontWeight: 'bold' }}>FILTRAR JORNADA:</span>
+          <button
+            onClick={() => setSelectedShift(null)}
+            style={{
+              padding: '6px 15px', borderRadius: '20px', border: '1px solid #DDD', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
+              background: selectedShift === null ? theme.primary : 'white',
+              color: selectedShift === null ? 'white' : '#666'
+            }}
+          >
+            TUDO
+          </button>
+          {shifts.map(s => (
+            <button
+              key={s.id}
+              onClick={() => setSelectedShift(s)}
+              style={{
+                padding: '6px 15px', borderRadius: '20px', border: '1px solid #DDD', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
+                background: selectedShift?.id === s.id ? theme.primary : 'white',
+                color: selectedShift?.id === s.id ? 'white' : '#666'
+              }}
+            >
+              {s.name.toUpperCase()}
+            </button>
+          ))}
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px', backgroundColor: 'white', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', border: '1px solid #EEE' }}>
+        <div>
+          <h2 style={{ margin: 0, color: theme.textMain }}>Controle de Gorjetas (10%)</h2>
+          <p style={{ margin: '5px 0 0 0', color: theme.textSecondary, fontSize: '14px' }}>Acumulado do caixa atual</p>
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontSize: '14px', color: '#666' }}>Total Arrecadado</div>
+          <div style={{ fontSize: '28px', fontWeight: 'bold', color: '#00C853' }}>R$ {tipsData.total.toFixed(2)}</div>
+        </div>
+      </div>
+
+      <div style={{ backgroundColor: 'white', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', border: '1px solid #EEE', overflow: 'hidden' }}>
+        <div style={{ padding: '15px 20px', backgroundColor: '#F9FAFB', borderBottom: '1px solid #EEE', display: 'grid', gridTemplateColumns: '2fr 1fr', fontWeight: 'bold', color: '#666', textTransform: 'uppercase', fontSize: '12px' }}>
+          <div>Garçom</div>
+          <div style={{ textAlign: 'right' }}>Valor Acumulado</div>
+        </div>
+        
+        {loading ? (
+           <div style={{ padding: '40px', textAlign: 'center', color: '#999' }}>Carregando dados...</div>
+        ) : tipsData.byWaiter.length === 0 ? (
+          <div style={{ padding: '40px', textAlign: 'center', color: '#999' }}>Nenhuma gorjeta registrada neste caixa ainda.</div>
+        ) : (
+          tipsData.byWaiter.map((waiter, idx) => (
+            <div key={idx} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', padding: '15px 20px', borderBottom: '1px solid #F0F0F0', alignItems: 'center', transition: 'background-color 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#F5F5F5'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+              <div style={{ fontWeight: 'bold', color: '#333', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: theme.primary + '20', color: theme.primary, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px' }}>
+                  {waiter.name.charAt(0).toUpperCase()}
+                </div>
+                {waiter.name}
+              </div>
+              <div style={{ textAlign: 'right', fontWeight: 'bold', fontSize: '16px', color: '#00C853' }}>
+                R$ {waiter.amount.toFixed(2)}
+              </div>
+            </div>
+          ))
         )}
       </div>
     </div>
@@ -769,16 +1225,36 @@ const DashboardPillTab = ({ label, isActive, onClick, badge, theme }: any) => (
 // --- VIEW DE VENDAS (Atualizada com dados reais) ---
 const SalesView = ({ theme }: any) => {
   const [sales, setSales] = useState<any[]>([]);
+  const [selectedSale, setSelectedSale] = useState<any>(null);
+  const [shifts, setShifts] = useState<any[]>([]);
+  const [selectedShift, setSelectedShift] = useState<any>(null);
+
+  useEffect(() => {
+    fetchShifts();
+  }, []);
 
   useEffect(() => {
     fetchSales();
     const interval = setInterval(fetchSales, 5000); // Atualiza a cada 5s
     return () => clearInterval(interval);
-  }, []);
+  }, [selectedShift]);
+
+  const fetchShifts = async () => {
+    try {
+      const rid = getRidParam();
+      const res = await fetch(`${API_URL}/shifts${rid}`);
+      const data = await res.json();
+      setShifts(data);
+    } catch (error) {
+      console.error("Erro ao buscar jornadas", error);
+    }
+  };
 
   const fetchSales = async () => {
     try {
-      const res = await fetch('http://localhost:3001/cashier/active-sales');
+      const rid = getRidParam();
+      const shiftParams = selectedShift ? `&start=${selectedShift.startTime}&end=${selectedShift.endTime}` : '';
+      const res = await fetch(`${API_URL}/cashier/active-sales${rid}${shiftParams}`);
       const data = await res.json();
       setSales(data);
     } catch (error) {
@@ -794,14 +1270,85 @@ const SalesView = ({ theme }: any) => {
   const totalSales = sales.reduce((acc, s) => acc + s.total, 0);
   const totalItems = sales.reduce((acc, s) => acc + (s.items?.length || 0), 0);
 
+  const handlePrintReceipt = async (sale: any) => {
+    if (!(window as any).electronAPI) {
+      console.log("A impressão só funciona no aplicativo desktop (Electron).");
+      return;
+    }
+
+    const { printers } = useSettingsStore.getState();
+    const kitchenPrinters = printers.filter((p: any) => p.tableControl);
+    const printersToUse = kitchenPrinters.length > 0 ? kitchenPrinters : [{ printerName: 'Cozinha' }];
+
+    for (const printer of printersToUse) {
+      const is80 = printer.paperSize === '80mm';
+      const options = {
+        tableNum: sale.tableNum || 'Balcao',
+        items: (sale.items || []).map((item: any) => ({
+          name: item.product?.name || item.name || 'Item',
+          quantity: Number(item.quantity) || 1,
+          observation: item.observation || item.notes
+        })),
+        waiterName: sale.waiterName || sale.clientName || 'Atendente',
+        paperSize: printer.paperSize || '58mm'
+      };
+
+      if (is80) {
+        const htmlStr = generateKitchenHTML(options as any);
+        console.log(`[PRINT] Reimpressão comanda (NATIVA HTML) para: ${printer.printerName}`);
+        if ((window as any).electronAPI.print) {
+          await (window as any).electronAPI.print(htmlStr, printer.printerName, printer.paperSize || '80mm');
+        }
+      } else {
+        const dataToPrint = generateKitchenData(options as any);
+        console.log(`[PRINT] Reimpressão comanda via biblioteca (electron-pos-printer) para: ${printer.printerName}`);
+        if ((window as any).electronAPI.imprimirDadosPos) {
+          await (window as any).electronAPI.imprimirDadosPos(dataToPrint, printer.printerName, printer.paperSize || '58mm');
+        } else if ((window as any).electronAPI.imprimirTextoBruto) {
+          const plainText = dataToPrint.map((d: any) => d.value.replace(/<[^>]+>/g, '')).join('\n');
+          await (window as any).electronAPI.imprimirTextoBruto(plainText, printer.printerName, printer.paperSize || '58mm');
+        }
+      }
+    }
+  };
+
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Filtros */}
-      <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', border: '1px solid #EEE' }}>
+      <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', border: '1px solid #EEE', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap', alignItems: 'center' }}>
           <FilterButton icon={<Calendar size={18} />} label="Hoje" isActive />
           <FilterSelect label="Status da Venda" />
           <FilterSelect label="Tipo de venda" />
+        </div>
+
+        {/* SELETOR DE JORNADA */}
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <span style={{ fontSize: '12px', color: '#888', fontWeight: 'bold' }}>JORNADA:</span>
+          <button
+            onClick={() => setSelectedShift(null)}
+            style={{
+              padding: '6px 15px', borderRadius: '20px', border: '1px solid #DDD', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
+              background: selectedShift === null ? theme.primary : 'white',
+              color: selectedShift === null ? 'white' : '#666'
+            }}
+          >
+            TUDO
+          </button>
+          {shifts.map(s => (
+            <button
+              key={s.id}
+              onClick={() => setSelectedShift(s)}
+              style={{
+                padding: '6px 15px', borderRadius: '20px', border: '1px solid #DDD', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
+                background: selectedShift?.id === s.id ? theme.primary : 'white',
+                color: selectedShift?.id === s.id ? 'white' : '#666'
+              }}
+            >
+              {s.name.toUpperCase()}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -828,10 +1375,16 @@ const SalesView = ({ theme }: any) => {
             <div style={{ padding: '40px', textAlign: 'center', color: '#999' }}>Nenhuma venda neste caixa ainda.</div>
           ) : (
             sales.map((sale) => (
-              <div key={sale.id} style={{ display: 'grid', gridTemplateColumns: '1fr 0.8fr 2fr 1fr 1fr 1fr', padding: '15px 20px', borderBottom: '1px solid #F0F0F0', alignItems: 'center', fontSize: '13px', color: '#333' }}>
+              <div
+                key={sale.id}
+                onClick={() => setSelectedSale(sale)}
+                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#F5F5F5'}
+                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                style={{ display: 'grid', gridTemplateColumns: '1fr 0.8fr 2fr 1fr 1fr 1fr', padding: '15px 20px', borderBottom: '1px solid #F0F0F0', alignItems: 'center', fontSize: '13px', color: '#333', cursor: 'pointer', transition: 'background-color 0.2s' }}
+              >
                 <div style={{ fontWeight: 'bold' }}>{new Date(sale.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>
                 <div style={{ fontWeight: '600' }}>{sale.tableNum || 'Balcão'}</div>
-                <div style={{ color: '#555', fontSize: '12px' }}>{formatItems(sale.items)}</div>
+                <div style={{ color: '#555', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatItems(sale.items)}</div>
                 <div><StatusBadge status={sale.status === 'PENDENTE' ? 'Em andamento' : 'Finalizado'} /></div>
                 <div>{sale.clientName || '-'}</div>
                 <div style={{ textAlign: 'right', fontWeight: 'bold', fontSize: '14px', color: theme.primary }}>R$ {sale.total.toFixed(2)}</div>
@@ -840,6 +1393,58 @@ const SalesView = ({ theme }: any) => {
           )}
         </div>
       </div>
+
+      {/* Modal de Detalhes da Venda */}
+      {selectedSale && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1200 }}>
+          <div style={{ backgroundColor: 'white', width: '500px', borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 30px rgba(0,0,0,0.2)' }}>
+
+            <div style={{ padding: '20px', borderBottom: '1px solid #EEE', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#FAFAFA' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <ExternalLink size={20} color={theme.primary} />
+                Detalhes da Venda #{selectedSale.id}
+              </h3>
+              <button onClick={() => setSelectedSale(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#888' }}><X size={24} /></button>
+            </div>
+
+            <div style={{ padding: '20px', flex: 1, overflowY: 'auto' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px', fontSize: '14px', color: '#555' }}>
+                <div><strong>Mesa/Local:</strong> {selectedSale.tableNum || 'Balcão'}</div>
+                <div><strong>Cliente:</strong> {selectedSale.clientName || 'Não informado'}</div>
+                <div><strong>Hora:</strong> {new Date(selectedSale.createdAt).toLocaleTimeString('pt-BR')}</div>
+              </div>
+
+              <div style={{ marginBottom: '10px', fontWeight: 'bold', fontSize: '12px', color: '#888', textTransform: 'uppercase' }}>Itens Consumidos</div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {selectedSale.items?.map((item: any, idx: number) => (
+                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '10px', borderBottom: '1px dashed #EEE', fontSize: '14px' }}>
+                    <div><span style={{ fontWeight: 'bold', color: theme.primary }}>{item.quantity}x</span> {item.product?.name}</div>
+                    <div style={{ fontWeight: '600' }}>R$ {(item.price * item.quantity).toFixed(2)}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'space-between', fontSize: '18px', fontWeight: 'bold' }}>
+                <span>Total:</span>
+                <span style={{ color: theme.primary }}>R$ {selectedSale.total.toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div style={{ padding: '20px', borderTop: '1px solid #EEE', display: 'flex', justifyContent: 'flex-end', gap: '10px', backgroundColor: '#FAFAFA' }}>
+              <button
+                onClick={() => handlePrintReceipt(selectedSale)}
+                style={{ padding: '10px 20px', border: '1px solid #DDD', borderRadius: '6px', background: 'white', color: '#333', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold' }}
+              >
+                <Printer size={18} /> Re-imprimir Comanda
+              </button>
+              <button onClick={() => setSelectedSale(null)} style={{ padding: '10px 20px', border: 'none', borderRadius: '6px', background: theme.primary, color: 'white', cursor: 'pointer', fontWeight: 'bold' }}>Fechar</button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };

@@ -91,11 +91,20 @@ CREATE TABLE IF NOT EXISTS order_items (
   created_at timestamptz DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS print_requests (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  table_id uuid REFERENCES tables(id) ON DELETE CASCADE,
+  order_id uuid REFERENCES orders(id) ON DELETE CASCADE,
+  status text DEFAULT 'pending' CHECK (status IN ('pending', 'printed', 'failed')),
+  created_at timestamptz DEFAULT now()
+);
+
 ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tables ENABLE ROW LEVEL SECURITY;
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE print_requests ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Public access to categories"
   ON categories FOR ALL
@@ -119,6 +128,11 @@ CREATE POLICY "Public access to orders"
 
 CREATE POLICY "Public access to order_items"
   ON order_items FOR ALL
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY "Public access to print_requests"
+  ON print_requests FOR ALL
   USING (true)
   WITH CHECK (true);
 

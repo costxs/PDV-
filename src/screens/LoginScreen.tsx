@@ -1,165 +1,202 @@
-import { useState } from 'react';
-import { supabase } from '../lib/supabase';
-import { toast } from 'sonner';
+import React, { useState } from 'react';
+import { Store, User, Lock, ArrowRight } from 'lucide-react';
+import { useAlertStore } from '../store/useAlertStore';
 
-type UserType = 'customer' | 'owner';
+import { API_URL } from '../config';
 
-export default function LoginScreen() {
-  const [loading, setLoading] = useState(false);
-  const [email, setEmail] = useState('');
+export default function LoginScreen({ onLoginSuccess }: any) {
+  const [restaurantSlug, setRestaurantSlug] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  
-  const [isSignUp, setIsSignUp] = useState(false);
-  const [userType, setUserType] = useState<UserType>('customer');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [restaurantName, setRestaurantName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const { showAlert } = useAlertStore();
 
-  const handleAuth = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     setLoading(true);
 
+    // Remove o "@" se o usuário digitar sem querer
+    const cleanSlug = restaurantSlug.replace('@', '');
+
     try {
-      if (isSignUp) {
-        // --- CADASTRO ---
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              role: userType // Envia 'customer' ou 'owner' baseado na escolha
-            }
-          }
-        });
-        if (error) throw error;
-        toast.success('Cadastro realizado! Verifique seu email.');
+      const res = await fetch(`${API_URL}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurantSlug: cleanSlug, username, password })
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        // Salva o token no navegador para ele não deslogar ao dar F5
+        localStorage.setItem('pdv_token', data.token);
+        localStorage.setItem('pdv_user', JSON.stringify(data.user));
+        onLoginSuccess(data.user); // Avisa o App.tsx que logou!
       } else {
-        // --- LOGIN ---
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (error) throw error;
-        toast.success('Login realizado!');
+        setError(data.error);
       }
-    } catch (error: any) {
-      toast.error(error.message || 'Erro na autenticação');
+    } catch (err) {
+      setError('Erro de conexão com o servidor.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Define as cores baseado na escolha
-  const activeColor = userType === 'owner' ? 'emerald' : 'violet';
-  const bgColor = userType === 'owner' 
-    ? 'bg-gradient-to-br from-emerald-600 to-teal-800' 
-    : 'bg-gradient-to-br from-violet-600 to-indigo-800';
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    const cleanSlug = restaurantSlug.replace('@', '');
+
+    try {
+      const res = await fetch(`${API_URL}/restaurants`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantName,
+          restaurantSlug: cleanSlug,
+          ownerName,
+          username,
+          password
+        })
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        showAlert('Restaurante criado com sucesso! Faça o login agora.');
+        setIsRegistering(false);
+      } else {
+        setError(data.error);
+      }
+    } catch (err) {
+      setError('Erro de conexão com o servidor.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className={`min-h-screen flex items-center justify-center p-4 transition-all duration-500 ${bgColor}`}>
-      <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden backdrop-blur-sm bg-opacity-95">
-        
-        {/* Cabeçalho */}
-        <div className="p-8 text-center pb-6">
-          <div className="text-5xl mb-4 animate-bounce-slow">
-            {isSignUp && userType === 'owner' ? '👨‍🍳' : '🍽️'}
+    <div style={{ height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: '#F0F2F5', fontFamily: 'sans-serif' }}>
+      <div style={{ width: '400px', backgroundColor: 'white', padding: '40px', borderRadius: '12px', boxShadow: '0 10px 30px rgba(0,0,0,0.1)' }}>
+
+        <div style={{ textAlign: 'center', marginBottom: '30px' }}>
+          <div style={{ width: 60, height: 60, backgroundColor: '#6200EE', borderRadius: 12, display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '0 auto 15px', color: 'white' }}>
+            <Store size={32} />
           </div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            {isSignUp && userType === 'owner' ? 'Parceiro Estabelecimento' : 'App Restaurante'}
-          </h1>
-          <p className="text-gray-500 text-sm mt-2">
-            {isSignUp ? 'Escolha seu perfil abaixo' : 'Bem-vindo de volta'}
-          </p>
+          <h2 style={{ margin: 0, color: '#8e05f7ff' }}>Savora</h2>
+          <p style={{ margin: '5px 0 0 0', color: '#666', fontSize: '14px' }}>Acesse seu ambiente de trabalho</p>
         </div>
 
-        {/* SELEÇÃO DE TIPO (Apenas no Cadastro) */}
-        {isSignUp && (
-          <div className="flex px-8 gap-4 mb-2">
-            <button
-              type="button"
-              onClick={() => setUserType('customer')}
-              className={`flex-1 p-3 rounded-xl border-2 transition-all flex flex-col items-center gap-1 ${
-                userType === 'customer'
-                  ? 'border-violet-500 bg-violet-50 text-violet-700'
-                  : 'border-gray-100 bg-gray-50 text-gray-400 hover:bg-gray-100'
-              }`}
-            >
-              <span className="text-xs font-bold uppercase">Consumidor</span>
-            </button>
+        {error && <div style={{ backgroundColor: '#FFEBEE', color: '#C62828', padding: '10px', borderRadius: '6px', marginBottom: '20px', fontSize: '14px', textAlign: 'center' }}>{error}</div>}
 
-            <button
-              type="button"
-              onClick={() => setUserType('owner')}
-              className={`flex-1 p-3 rounded-xl border-2 transition-all flex flex-col items-center gap-1 ${
-                userType === 'owner'
-                  ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-                  : 'border-gray-100 bg-gray-50 text-gray-400 hover:bg-gray-100'
-              }`}
-            >
-              <span className="text-xs font-bold uppercase">Estabelecimento</span>
-            </button>
-          </div>
-        )}
+        <form onSubmit={isRegistering ? handleRegister : handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
 
-        {/* Formulário */}
-        <form onSubmit={handleAuth} className="p-8 pt-2 space-y-5">
+          {isRegistering && (
+            <>
+              {/* Campo Nome do Restaurante */}
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>NOME DO RESTAURANTE</label>
+                <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
+                  <div style={{ padding: '12px', background: '#F9FAFB', color: '#999' }}><Store size={18} /></div>
+                  <input
+                    required
+                    value={restaurantName} onChange={e => setRestaurantName(e.target.value)}
+                    placeholder="Ex: Cantinho dos Sabores"
+                    style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+                  />
+                </div>
+              </div>
+
+              {/* Campo Nome do Dono */}
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>SEU NOME (ADMIN)</label>
+                <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
+                  <div style={{ padding: '12px', background: '#F9FAFB', color: '#999' }}><User size={18} /></div>
+                  <input
+                    required
+                    value={ownerName} onChange={e => setOwnerName(e.target.value)}
+                    placeholder="Ex: João da Silva"
+                    style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Campo do @ do Restaurante */}
           <div>
-            <label className="block text-xs font-bold text-gray-600 uppercase mb-1 ml-1">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-transparent focus:ring-2 focus:ring-opacity-50 transition-all outline-none"
-              style={{ ['--tw-ring-color' as any]: `var(--colors-${activeColor}-500)` }}
-              placeholder="exemplo@email.com"
-              required
-            />
+            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>CÓDIGO DO RESTAURANTE (@)</label>
+            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
+              <div style={{ padding: '12px', background: '#EEE', color: '#666', fontWeight: 'bold' }}>@</div>
+              <input
+                required
+                value={restaurantSlug} onChange={e => setRestaurantSlug(e.target.value)}
+                placeholder="ex: cantinhosabores"
+                style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+              />
+            </div>
           </div>
 
+          {/* Campo Usuário */}
           <div>
-            <label className="block text-xs font-bold text-gray-600 uppercase mb-1 ml-1">Senha</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-transparent focus:ring-2 focus:ring-opacity-50 transition-all outline-none"
-              placeholder="••••••••"
-              required
-            />
+            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>{isRegistering ? 'USUÁRIO DE ACESSO' : 'USUÁRIO'}</label>
+            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
+              <div style={{ padding: '12px', background: '#F9FAFB', color: '#999' }}><User size={18} /></div>
+              <input
+                required
+                value={username} onChange={e => setUsername(e.target.value)}
+                placeholder="Seu usuário"
+                style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+              />
+            </div>
+          </div>
+
+          {/* Campo Senha */}
+          <div>
+            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>SENHA</label>
+            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
+              <div style={{ padding: '12px', background: '#F9FAFB', color: '#999' }}><Lock size={18} /></div>
+              <input
+                required type="password"
+                value={password} onChange={e => setPassword(e.target.value)}
+                placeholder="••••••••"
+                style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+              />
+            </div>
           </div>
 
           <button
-            type="submit"
-            disabled={loading}
-            className={`w-full py-4 rounded-xl text-white font-bold text-lg shadow-lg transition-transform active:scale-[0.98] flex items-center justify-center gap-2
-              ${userType === 'owner' && isSignUp ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200' : 'bg-violet-600 hover:bg-violet-700 shadow-violet-200'}
-            `}
+            type="submit" disabled={loading}
+            style={{
+              marginTop: '10px', padding: '15px', backgroundColor: '#6200EE', color: 'white',
+              border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer',
+              display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px'
+            }}
           >
-            {loading ? (
-              <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : isSignUp ? (
-              'Criar Conta'
-            ) : (
-              'Entrar'
-            )}
+            {loading ? 'Aguarde...' : isRegistering ? <>CADASTRAR RESTAURANTE <ArrowRight size={18} /></> : <>ENTRAR <ArrowRight size={18} /></>}
           </button>
         </form>
 
-        {/* Rodapé (Alternar Login/Cadastro) */}
-        <div className="bg-gray-50 p-4 text-center border-t border-gray-100">
-          <p className="text-sm text-gray-600">
-            {isSignUp ? 'Já possui cadastro?' : 'Novo por aqui?'}
-            <button
-              onClick={() => {
-                setIsSignUp(!isSignUp);
-                setUserType('customer'); // Reseta para cliente ao trocar
-              }}
-              className={`ml-2 font-bold hover:underline ${
-                isSignUp && userType === 'owner' ? 'text-emerald-600' : 'text-violet-600'
-              }`}
-            >
-              {isSignUp ? 'Fazer Login' : 'Criar Conta'}
-            </button>
-          </p>
+        <div style={{ marginTop: '20px', textAlign: 'center' }}>
+          <button
+            type="button"
+            onClick={() => {
+              setIsRegistering(!isRegistering);
+              setError('');
+            }}
+            style={{ background: 'none', border: 'none', color: '#6200EE', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px', textDecoration: 'underline' }}
+          >
+            {isRegistering ? 'Já tem uma conta? Faça Login' : 'Novo por aqui? Cadastre seu Restaurante'}
+          </button>
         </div>
       </div>
     </div>
   );
-}
+};
