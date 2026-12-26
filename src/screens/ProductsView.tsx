@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Package, Search, Tag, DollarSign, Save, Layers, Printer, Edit2, X } from 'lucide-react';
+import { Plus, Trash2, Package, Search, Tag, DollarSign, Save, Layers, Printer, Edit2, X, FileUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { getRestaurantId, getRidParam } from '../utils/auth';
 
 import { API_URL } from '../config';
+import { MenuImportModal } from '../components/MenuImportModal';
 
 export const ProductsView = () => {
     const [activeTab, setActiveTab] = useState<'products' | 'categories'>('products');
@@ -58,6 +59,7 @@ const ProductsManager = () => {
 
     const [editingProductId, setEditingProductId] = useState<number | null>(null);
     const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<number | 'ALL'>('ALL');
+    const [importOpen, setImportOpen] = useState(false);
 
     useEffect(() => { loadData(); }, []);
 
@@ -227,6 +229,13 @@ const ProductsManager = () => {
             <div style={{ flex: 1, padding: '30px', overflowY: 'auto' }}>
                 <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between' }}>
                     <h2 style={{ margin: 0 }}>Lista de Produtos</h2>
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                    <button
+                        onClick={() => setImportOpen(true)}
+                        style={{ padding: '10px 16px', borderRadius: 20, border: '1px solid #6200EE', background: 'white', color: '#6200EE', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}
+                    >
+                        <FileUp size={16} /> Importar cardápio (PDF)
+                    </button>
                     <div style={{ position: 'relative' }}>
                         <Search size={18} style={{ position: 'absolute', left: 10, top: 10, color: '#999' }} />
                         <input
@@ -234,6 +243,7 @@ const ProductsManager = () => {
                             placeholder="Buscar..."
                             style={{ padding: '10px 10px 10px 35px', borderRadius: 20, border: '1px solid #DDD', width: '300px' }}
                         />
+                    </div>
                     </div>
                 </div>
 
@@ -306,6 +316,7 @@ const ProductsManager = () => {
                     </tbody>
                 </table>
             </div>
+            {importOpen && <MenuImportModal categories={categories} existing={products} onClose={() => setImportOpen(false)} onImported={loadData} />}
         </div>
     );
 };

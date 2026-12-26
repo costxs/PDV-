@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { toast } from 'sonner';
-import { onServerEvent } from '../lib/events';
+import { onServerConnected, onServerEvent, type ServerEvent } from '../lib/events';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { generatePosBillData, generatePosBillDataHTML, generateKitchenHTML, generateKitchenData } from '../utils/printer';
 
@@ -13,13 +13,17 @@ export function PrintListener() {
 
         console.log('[PrintListener] Escutando pedidos de impressão do restaurante...');
 
-        const stopEvents = onServerEvent(
-                async (event) => {
+        // Uma comanda pode chegar pelo evento e pela busca de pendentes: imprime uma vez só.
+        const handled = new Set<number>();
+
+        const handle = async (event: ServerEvent) => {
                     if (event.type !== 'print') return;
                     const newRequest = event;
                     if (newRequest.status !== 'pending' && newRequest.status !== 'pending_bill') return;
 
                     const requestId = newRequest.id;
+                    if (handled.has(requestId)) return;
+                    handled.add(requestId);
                     console.log('[PrintListener] Nova requisição detectada:', newRequest);
 
                     try {
@@ -160,10 +164,26 @@ export function PrintListener() {
                             body: JSON.stringify({ status: 'failed' })
                         });
                     }
-                }
-        );
+        };
 
-        return stopEvents;
+        const stopEvents = onServerEvent(handle);
+        // Ao (re)conectar, imprime o que o garçom lançou enquanto o computador estava fora do ar.
+        const stopConnected = onServerConnected(async () => {
+            try {
+                const res = await fetch(`${API_URL}/print-requests/pending`);
+                if (!res.ok) return;
+                const pending: ServerEvent[] = await res.json();
+                if (pending.length) console.log(`[PrintListener] ${pending.length} comanda(s) pendente(s) ao reconectar.`);
+                for (const request of pending) await handle(request);
+            } catch (error) {
+                console.error('[PrintListener] Falha ao buscar comandas pendentes:', error);
+            }
+        });
+
+        return () => {
+            stopEvents();
+            stopConnected();
+        };
     }, []);
 
     return null; // Invisible component

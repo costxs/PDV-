@@ -7,6 +7,9 @@ const formatCurrency = (value: number) => {
   return 'R$ ' + value.toFixed(2).replace('.', ',');
 };
 
+// Texto vindo do app (nome, garçom, observação) não pode virar HTML.
+const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
 /**
  * Gera HTML de comanda de cozinha: apenas mesa, hora e items (sem preço)
  */
@@ -20,9 +23,9 @@ export const generateKitchenHTML = (data: { tableNum: number | string; items: an
   const fzObs = is80 ? '20px' : '16px';
 
   const itemsHtml = items.map(i => {
-    let html = `<div style="font-size: ${fzItem}; font-weight: 900; margin-top: 10px; text-transform: uppercase; line-height: 1.3;">${i.quantity}X ${i.name}</div>`;
+    let html = `<div style="font-size: ${fzItem}; font-weight: 900; margin-top: 10px; text-transform: uppercase; line-height: 1.3;">${escapeHtml(i.quantity)}X ${escapeHtml(i.name)}</div>`;
     if (i.observation) {
-      html += `<div style="font-size: ${fzObs}; margin-top: 2px; font-style: italic; font-weight: 900;">OBS: ${i.observation}</div>`;
+      html += `<div style="font-size: ${fzObs}; margin-top: 2px; font-style: italic; font-weight: 900;">OBS: ${escapeHtml(i.observation)}</div>`;
     }
     html += `<div style="height: 15px;"></div>`;
     return html;
@@ -46,8 +49,8 @@ export const generateKitchenHTML = (data: { tableNum: number | string; items: an
 </head>
 <body>
   <div style="height: 40px; width: 100%;"></div>
-  <div style="-webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background-color: #000 !important; color: #fff !important; font-size: ${fzTitle}; font-weight: 900; padding: 8px 0; margin-bottom: 10px; width: 100%; display: block; text-align: center;">MESA ${tableNum}</div>
-  <div style="font-size: ${fzObs}; font-weight: bold; margin-bottom: 10px; text-align: center;">GARÇOM: ${waiterName}</div>
+  <div style="-webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background-color: #000 !important; color: #fff !important; font-size: ${fzTitle}; font-weight: 900; padding: 8px 0; margin-bottom: 10px; width: 100%; display: block; text-align: center;">MESA ${escapeHtml(tableNum)}</div>
+  <div style="font-size: ${fzObs}; font-weight: bold; margin-bottom: 10px; text-align: center;">GARÇOM: ${escapeHtml(waiterName)}</div>
   <div style="border-bottom: 2px dashed #000; margin-bottom: 10px;"></div>
   ${itemsHtml}
   <div style="border-bottom: 2px dashed #000; margin-top: 15px;"></div>

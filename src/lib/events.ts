@@ -18,6 +18,8 @@ export type ServerEvent =
 type Listener = (event: ServerEvent) => void;
 
 const listeners = new Set<Listener>();
+// Avisados a cada (re)conexão: o que saiu enquanto o canal estava fora precisa ser buscado.
+const connectedListeners = new Set<() => void>();
 let controller: AbortController | null = null;
 
 const wait = (ms: number, signal: AbortSignal) =>
@@ -55,6 +57,7 @@ async function run(signal: AbortSignal) {
       if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
 
       delay = 1000;
+      connectedListeners.forEach((listener) => listener());
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -74,6 +77,12 @@ async function run(signal: AbortSignal) {
     await wait(delay, signal);
     delay = Math.min(delay * 2, 30000);
   }
+}
+
+/** Chamado sempre que o canal conecta ou reconecta. */
+export function onServerConnected(listener: () => void): () => void {
+  connectedListeners.add(listener);
+  return () => connectedListeners.delete(listener);
 }
 
 /** Assina os eventos. Uma única conexão é compartilhada por todas as telas. */

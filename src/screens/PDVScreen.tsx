@@ -321,7 +321,8 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
       body: JSON.stringify({
         tableNum: selectedTable,
         total: totalNew,
-        items: newItems.map(i => ({ id: i.id, quantity: i.quantity, price: i.price })),
+        // A observação vai junto para ficar salva (reimpressão, cozinha). O servidor aceita até 140.
+        items: newItems.map(i => ({ id: i.id, quantity: i.quantity, price: i.price, observation: (i.observation || '').trim().slice(0, 140) })),
         waiterId: currentUserId,
         restaurantId,
         skipPrint: !!(window as any).electronAPI

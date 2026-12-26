@@ -66,7 +66,8 @@ function createWindow() {
             preload: path.join(__dirname, 'preload.cjs'), // Ponte de segurança
             contextIsolation: true,
             nodeIntegration: false,
-            sandbox: true
+            sandbox: true,
+            devTools: !app.isPackaged // Executável instalado: sem console (F12/Ctrl+Shift+I não abrem)
         }
     });
 
@@ -83,9 +84,11 @@ function createWindow() {
         mainWindow.show();
     });
 
-    mainWindow.webContents.on('console-message', (event, level, message) => {
-        console.log('[Browser Console]', message);
-    });
+    if (!app.isPackaged) {
+        mainWindow.webContents.on('console-message', (event, level, message) => {
+            console.log('[Browser Console]', message);
+        });
+    }
 
     mainWindow.webContents.on('will-navigate', (event, url) => {
         if (!isTrustedUrl(url)) event.preventDefault();

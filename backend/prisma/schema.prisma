@@ -52,11 +52,13 @@ model User {
   id           Int        @id @default(autoincrement())
   name         String
   username     String
+  email        String?    @db.VarChar(254)
   password     String
   role         String     @default("WAITER")
 
   restaurantId Int
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  passwordResets PasswordReset[]
 
   @@unique([username, restaurantId])
 }
@@ -113,6 +115,7 @@ model OrderItem {
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   orderId   Int
   order     Order   @relation(fields: [orderId], references: [id])
+  observation String? @db.VarChar(140)
 }
 
 model Product {
@@ -179,4 +182,18 @@ model PrintRequest {
   orderId   Int
   status    String   @default("pending") // pending, printed, failed
   createdAt DateTime @default(now())
+  ticket    String?  // comanda em JSON (backend-py/sql/2026_print_ticket.sql)
+}
+
+// Códigos de "esqueci minha senha" (backend-py/sql/2026_password_reset.sql).
+model PasswordReset {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String   @db.VarChar(64)
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
