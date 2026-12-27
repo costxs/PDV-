@@ -37,7 +37,8 @@ def login(request: Request, payload: Payload, db: DB):
     def invalid() -> ApiError:
         login_limiter.hit(key)
         if by_email:
-            return ApiError(401, "Email ou senha incorretos.")
+            # Mesma mensagem exista ou não a conta; a dica cobre quem ainda não cadastrou o email.
+            return ApiError(401, "Email ou senha incorretos. Se o seu email ainda não foi cadastrado, entre com o usuário e o código do restaurante.")
         return ApiError(401, "Restaurante, usuário ou senha incorretos.")
 
     fields = (email, password) if by_email else (slug, username, password)

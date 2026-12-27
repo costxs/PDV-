@@ -30,7 +30,7 @@ export const useSettingsStore = create<SettingsState>()(
         (set) => ({
             printers: [],
             printOptions: {
-                restaurantName: 'OURO BRANCO',
+                restaurantName: '',
                 footerMessage: 'OBRIGADO PELA PREFERENCIA!'
             },
             addPrinter: (printer) => set((state) => ({ printers: [...state.printers, printer] })),
@@ -46,6 +46,12 @@ export const useSettingsStore = create<SettingsState>()(
         }),
         {
             name: 'pdv-settings-storage',
+            // v1: o nome padrão antigo (OURO BRANCO) nunca foi escolhido pelo restaurante; sai das impressões.
+            version: 1,
+            migrate: (persisted: any) => {
+                if (persisted?.printOptions?.restaurantName === 'OURO BRANCO') persisted.printOptions.restaurantName = '';
+                return persisted;
+            },
             storage: createJSONStorage(() => localStorage),
         }
     )

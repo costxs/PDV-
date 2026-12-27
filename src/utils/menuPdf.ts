@@ -10,7 +10,7 @@ const MAX_PAGES = 30;
 
 export class MenuPdfError extends Error {}
 
-type Item = { str: string; transform: number[]; width: number; height: number };
+type Item = { str: string; transform: number[]; width: number; height: number; fontName?: string };
 
 export async function readMenuLines(data: ArrayBuffer): Promise<MenuLine[]> {
     let doc;
@@ -41,14 +41,16 @@ function groupLines(items: Item[], page: number): MenuLine[] {
     const runs = items.map((i) => {
         const [a, b, , , x, y] = i.transform;
         const size = Math.hypot(a, b) || i.height || 10;
-        return { run: { text: i.str, x, width: i.width, size } as TextRun, y };
+        // y negativo: maior = mais abaixo na página (igual ao y da linha).
+        return { run: { text: i.str, x, width: i.width, size, font: i.fontName, y: -y } as TextRun, y };
     });
     // PDF conta y de baixo para cima; ordena de cima para baixo e da esquerda para a direita.
     runs.sort((r1, r2) => r2.y - r1.y || r1.run.x - r2.run.x);
     const out: MenuLine[] = [];
     let current: { y: number; runs: TextRun[]; size: number } | null = null;
     for (const r of runs) {
-        if (current && Math.abs(current.y - r.y) <= Math.max(2, current.size * 0.45)) {
+        // A tolerância usa a letra menor: um título não "cola" no logotipo gigante ao lado.
+        if (current && Math.abs(current.y - r.y) <= Math.max(2, Math.min(current.size, r.run.size) * 0.45)) {
             current.runs.push(r.run);
         } else {
             if (current) out.push(finish(current, page));

@@ -3,7 +3,7 @@ import logging
 from datetime import timedelta
 
 from fastapi import APIRouter
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import selectinload
 
 from ..db import DB
@@ -28,6 +28,13 @@ def _open_cashier(db: DB, restaurant_id: int) -> Cashier | None:
     return db.scalar(
         select(Cashier).where(Cashier.status == "Aberto", Cashier.restaurantId == restaurant_id).order_by(Cashier.id)
     )
+
+
+def _opened_at(db: DB, restaurant_id: int, table: int, fallback: Order) -> str | None:
+    """Hora em que a mesa foi aberta: o primeiro pedido ainda em aberto. Sai na comanda da cozinha."""
+    first = db.scalar(select(func.min(Order.createdAt))
+                      .where(Order.tableNum == table, Order.status == "PENDENTE", Order.restaurantId == restaurant_id))
+    return iso(first or fallback.createdAt)
 
 
 def _pending_for_table(db: DB, restaurant_id: int, table: int) -> list[Order]:
@@ -131,7 +138,7 @@ def create_order(payload: Payload, auth: AuthDep, db: DB):
     ticket = {
         "tableNum": table,
         "waiterName": auth.name or "Não informado",
-        "createdAt": iso(order.createdAt),
+        "createdAt": _opened_at(db, rid, table, order),
         "items": [{"name": catalog[pid][1], "quantity": qty, "price": catalog[pid][0], "observation": note}
                   for pid, qty, note in requested],
     }
@@ -254,7 +261,7 @@ def create_print_request(payload: Payload, auth: AuthDep, db: DB):
     ticket = {
         "tableNum": order.tableNum,
         "waiterName": waiter or "Não informado",
-        "createdAt": iso(order.createdAt),
+        "createdAt": _opened_at(db, rid, order.tableNum, order),
         "items": [{"name": i.product.name, "quantity": i.quantity, "price": i.price, "observation": i.observation or ""}
                   for i in items],
     }

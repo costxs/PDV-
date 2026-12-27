@@ -20,9 +20,12 @@ let mainWindow;
 
 const APP_ORIGIN = app.isPackaged ? 'app://.' : 'http://localhost:5199';
 
+// Não dá para comparar URL.origin: para esquemas próprios como app:// o Node devolve "null"
+// e o executável recusava tudo (inclusive listar e usar as impressoras).
 const isTrustedUrl = (value) => {
     try {
-        return new URL(value).origin === APP_ORIGIN;
+        const url = new URL(value);
+        return `${url.protocol}//${url.host}` === APP_ORIGIN;
     } catch {
         return false;
     }
@@ -123,6 +126,7 @@ app.whenReady().then(() => {
     });
 
     createWindow();
+    setupAutoUpdate();
 
     // --- A MÁGICA DA IMPRESSORA ---
     // Quando o React pedir, o Electron busca as impressoras do Windows
@@ -264,6 +268,54 @@ app.whenReady().then(() => {
         });
     });
 });
+
+// --- ATUALIZAÇÃO AUTOMÁTICA ---
+// O executável instalado procura versões novas nas Releases do GitHub (costxs/PDV-),
+// baixa em segundo plano e avisa a tela. A instalação só acontece quando o usuário
+// clica em "Reiniciar e atualizar" ou ao fechar o programa.
+let updateStatus = { state: 'idle' };
+const sendUpdateStatus = (status) => {
+    updateStatus = status;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('update-status', status);
+};
+
+function setupAutoUpdate() {
+    handleTrusted('get-update-status', () => updateStatus);
+    if (!app.isPackaged) {
+        handleTrusted('install-update', () => false);
+        return;
+    }
+    let autoUpdater;
+    try {
+        ({ autoUpdater } = require('electron-updater'));
+    } catch (error) {
+        console.error('[UPDATE] electron-updater indisponível:', error.message);
+        handleTrusted('install-update', () => false);
+        return;
+    }
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on('update-available', (info) => sendUpdateStatus({ state: 'downloading', version: info.version }));
+    autoUpdater.on('download-progress', (p) => sendUpdateStatus({ ...updateStatus, state: 'downloading', percent: Math.round(p.percent) }));
+    autoUpdater.on('update-downloaded', (info) => sendUpdateStatus({ state: 'ready', version: info.version }));
+    autoUpdater.on('error', (error) => {
+        console.error('[UPDATE] Falha ao verificar/baixar atualização:', error?.message || error);
+        if (updateStatus.state === 'downloading') sendUpdateStatus({ state: 'idle' });
+    });
+
+    handleTrusted('install-update', () => {
+        if (updateStatus.state !== 'ready') return false;
+        setImmediate(() => autoUpdater.quitAndInstall(false, true));
+        return true;
+    });
+
+    const check = () => {
+        if (updateStatus.state === 'downloading' || updateStatus.state === 'ready') return;
+        autoUpdater.checkForUpdates().catch((error) => console.error('[UPDATE]', error?.message || error));
+    };
+    setTimeout(check, 10 * 1000);
+    setInterval(check, 30 * 60 * 1000); // PDV fica aberto o dia todo: confere a cada 30 min.
+}
 
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();

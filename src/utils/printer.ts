@@ -1,4 +1,26 @@
 import { Order, OrderItem } from '../types';
+import { useSettingsStore } from '../store/useSettingsStore';
+
+// Cabeçalho e rodapé vêm de Configurações > Cabeçalho e Rodapé (vazio = não imprime a linha).
+const printTexts = () => {
+  const options = useSettingsStore.getState().printOptions;
+  return { header: (options?.restaurantName || '').trim(), footer: (options?.footerMessage || '').trim() };
+};
+
+// Hora em que a mesa foi aberta (primeiro pedido lançado): só HH:MM.
+export const formatOpenedTime = (value: unknown) => {
+  if (!value) return '';
+  const date = new Date(value as string);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+};
+
+export interface KitchenTicketOptions {
+  tableNum: number | string;
+  items: any[];
+  waiterName: string;
+  openedAt?: Date | string | null;
+  paperSize?: '58mm' | '80mm';
+}
 
 /**
  * Formats a currency value to BRL
@@ -13,8 +35,10 @@ const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (
 /**
  * Gera HTML de comanda de cozinha: apenas mesa, hora e items (sem preço)
  */
-export const generateKitchenHTML = (data: { tableNum: number | string; items: any[]; waiterName: string; paperSize?: '58mm' | '80mm' }) => {
+export const generateKitchenHTML = (data: KitchenTicketOptions) => {
   const { tableNum, items, waiterName = '', paperSize = '58mm' } = data;
+  const { header } = printTexts();
+  const opened = formatOpenedTime(data.openedAt);
   const is80 = paperSize === '80mm';
   const width = is80 ? '72mm' : '58mm';
 
@@ -49,8 +73,10 @@ export const generateKitchenHTML = (data: { tableNum: number | string; items: an
 </head>
 <body>
   <div style="height: 40px; width: 100%;"></div>
+  ${header ? `<div style="font-size: ${fzObs}; font-weight: 900; margin-bottom: 6px; text-align: center; text-transform: uppercase;">${escapeHtml(header)}</div>` : ''}
   <div style="-webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background-color: #000 !important; color: #fff !important; font-size: ${fzTitle}; font-weight: 900; padding: 8px 0; margin-bottom: 10px; width: 100%; display: block; text-align: center;">MESA ${escapeHtml(tableNum)}</div>
   <div style="font-size: ${fzObs}; font-weight: bold; margin-bottom: 10px; text-align: center;">GARÇOM: ${escapeHtml(waiterName)}</div>
+  ${opened ? `<div style="font-size: ${fzObs}; font-weight: bold; margin-bottom: 10px; text-align: center;">MESA ABERTA ÀS ${opened}</div>` : ''}
   <div style="border-bottom: 2px dashed #000; margin-bottom: 10px;"></div>
   ${itemsHtml}
   <div style="border-bottom: 2px dashed #000; margin-top: 15px;"></div>
@@ -58,7 +84,9 @@ export const generateKitchenHTML = (data: { tableNum: number | string; items: an
 </html>`;
 };
 
-export const generateKitchenData = (data: { tableNum: number | string; items: any[]; waiterName: string; paperSize?: '58mm' | '80mm' }) => {
+export const generateKitchenData = (data: KitchenTicketOptions) => {
+  const { header } = printTexts();
+  const opened = formatOpenedTime(data.openedAt);
   const sanitizeName = (str: string) => str.normalize('NFD').replace(/[\u0300-\u036f]/g, "");
   const is80 = data.paperSize === '80mm';
   const fzTitle = is80 ? '30px' : '24px';
@@ -67,8 +95,10 @@ export const generateKitchenData = (data: { tableNum: number | string; items: an
   
   let res: any[] = [
     { type: 'text', value: '--------------------------------', style: { textAlign: 'center', fontFamily: 'monospace' } },
+    ...(header ? [{ type: 'text', value: sanitizeName(header).toUpperCase(), style: { textAlign: 'center', fontWeight: '900', fontSize: '16px', margin: '2px 0' } }] : []),
     { type: 'text', value: `MESA ${data.tableNum}`, style: { backgroundColor: '#000', color: '#fff', WebkitPrintColorAdjust: 'exact', textAlign: 'center', fontWeight: 'bold', fontSize: fzTitle, padding: '6px 0', margin: '5px 0' } },
-    { type: 'text', value: `GARCOM: ${data.waiterName}`, style: { textAlign: 'center', fontSize: '14px', margin: '2px 0' } },
+    { type: 'text', value: `GARCOM: ${sanitizeName(data.waiterName || '')}`, style: { textAlign: 'center', fontSize: '14px', margin: '2px 0' } },
+    ...(opened ? [{ type: 'text', value: `MESA ABERTA AS ${opened}`, style: { textAlign: 'center', fontSize: '14px', fontWeight: 'bold', margin: '2px 0' } }] : []),
     { type: 'text', value: '--------------------------------', style: { textAlign: 'center', fontFamily: 'monospace' } },
   ];
 
@@ -160,7 +190,7 @@ ${cupomCSS}
 </head>
 <body>
     <div class="cupom-container">
-        <div style="text-align: center;">RESTAURANTE NYPH</div>
+        ${printTexts().header ? `<div style="text-align: center;">${escapeHtml(printTexts().header.toUpperCase())}</div>` : ''}
         <div>Mesa: ${tableNum}</div>
         <div>Data: ${dateStr}</div>
         <hr />
@@ -211,6 +241,7 @@ export const generatePosBillDataHTML = (options: PosBillDataOptions): string => 
   } = options;
 
   const is80 = paperSize === '80mm';
+  const { header, footer } = printTexts();
   const fzSmall = is80 ? '12px' : '12px';
   const fzNormal = is80 ? '13px' : '14px';
   const fzTitle = is80 ? '18px' : '18px';
@@ -273,7 +304,7 @@ export const generatePosBillDataHTML = (options: PosBillDataOptions): string => 
   <div style="text-align: center; font-weight: bold; font-size: ${fzTitle}; margin: 5px 0;">MESA: ${tableNum}</div>
   <div style="text-align: center; font-size: ${fzSmall}; margin-bottom: 2px;">USUARIO: ${sanitize(waiterName)}</div>
   <div style="text-align: center; font-size: ${fzSmall}; margin-bottom: 2px;">${movStr} ${impStr}</div>
-  <div style="text-align: center; font-weight: bold; font-size: ${fzNormal}; margin-bottom: 8px;">RESTAURANTE NYPH</div>
+  ${header ? `<div style="text-align: center; font-weight: bold; font-size: ${fzNormal}; margin-bottom: 8px;">${escapeHtml(sanitize(header).toUpperCase())}</div>` : ''}
   
   <div style="text-align: center; font-weight: bold; font-size: ${fzNormal};">* * * C O N F E R E N C I A * * *</div>
   <div style="text-align: center; font-size: ${fzSmall}; margin-bottom: 6px;">* * NAO E DOCUMENTO FISCAL * *</div>
@@ -312,6 +343,8 @@ export const generatePosBillDataHTML = (options: PosBillDataOptions): string => 
     <span>TOTAL:</span>
     <span>${formatMoney(total)}</span>
   </div>
+  ${footer ? `<hr style="border-top: 1px dashed #000; margin: 8px 0;" />
+  <div style="text-align: center; font-size: ${fzNormal}; margin-bottom: 10px;">${escapeHtml(sanitize(footer).toUpperCase())}</div>` : ''}
 </body>
 </html>`;
 };
@@ -333,6 +366,7 @@ export const generatePosBillData = (options: PosBillDataOptions): any[] => {
   } = options;
 
   const is80 = paperSize === '80mm';
+  const { header, footer } = printTexts();
   const fzSmall = is80 ? '24px' : '12px';
   const fzNormal = is80 ? '26px' : '14px';
   const fzTitle = is80 ? '34px' : '18px';
@@ -381,7 +415,7 @@ export const generatePosBillData = (options: PosBillDataOptions): any[] => {
   // INFORMAÇÕES
   dataToPrint.push({ type: 'text', value: `USUARIO: ${sanitize(waiterName)}`, style: { textAlign: 'center', fontSize: fzSmall, margin: '2px 0' } });
   dataToPrint.push({ type: 'text', value: `${movStr} ${impStr}`, style: { textAlign: 'center', fontSize: fzSmall, margin: '2px 0' } });
-  dataToPrint.push({ type: 'text', value: `RESTAURANTE NYPH`, style: { textAlign: 'center', fontWeight: 'bold', fontSize: fzNormal, margin: '2px 0' } });
+  if (header) dataToPrint.push({ type: 'text', value: sanitize(header).toUpperCase(), style: { textAlign: 'center', fontWeight: 'bold', fontSize: fzNormal, margin: '2px 0' } });
 
   // AVISOS CENTRAIS
   dataToPrint.push({ type: 'text', value: '* * * C O N F E R E N C I A * * *', style: { textAlign: 'center', fontWeight: 'bold', fontSize: fzNormal, margin: '2px 0' } });
@@ -430,6 +464,11 @@ export const generatePosBillData = (options: PosBillDataOptions): any[] => {
   // TOTAL
   dataToPrint.push({ type: 'text', value: formatLineStr('TOTAL:', formatMoney(total)), style: { fontFamily: "'Courier New', Courier, monospace", fontSize: fzTitle, fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' } });
 
+  if (footer) {
+    addLine();
+    dataToPrint.push({ type: 'text', value: sanitize(footer).toUpperCase(), style: { textAlign: 'center', fontSize: fzNormal, margin: '4px 0 10px 0' } });
+  }
+
   return dataToPrint;
 };
 
@@ -476,7 +515,7 @@ export const generateReceiptText = (
   const orderId = String(order.id).slice(-4);
 
   let lines = [
-    centerText('=== RESTAURANTE NYPH ===', WIDTH),
+    centerText(`=== ${(printTexts().header || 'SAVORA').toUpperCase()} ===`, WIDTH),
     ' ',
     `Mesa: ${order.table_number} `,
     `Data: ${date} `,

@@ -61,7 +61,7 @@ export function PrintListener() {
                                 })),
                                 orderId: orderData.id || orderId,
                                 waiterName,
-                                createdDate: orderData.created_at || new Date(),
+                                createdDate: orderData.createdAt || orderData.created_at || new Date(),
                                 peopleCount: 1
                             };
                         }
@@ -115,6 +115,7 @@ export function PrintListener() {
                                         observation: item.observation
                                     })),
                                     waiterName,
+                                    openedAt: orderData.createdAt || orderData.created_at,
                                     paperSize: printer.paperSize || '58mm'
                                 };
 

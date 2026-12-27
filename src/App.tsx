@@ -5,6 +5,7 @@ import LoginScreen from './screens/LoginScreen';
 import PDVMainScreen from './screens/PDVScreen';
 import { SettingsView } from './screens/SettingsView';
 import { PrintListener } from './components/PrintListener';
+import { UpdateNotifier } from './components/UpdateNotifier';
 import { AlertModal } from './components/AlertModal';
 
 type UserRole = 'owner' | 'cook' | 'waiter' | 'cashier' | 'customer';
@@ -59,6 +60,7 @@ function App() {
     return (
       <>
         <Toaster position="top-center" richColors />
+        <UpdateNotifier />
         <AlertModal />
         <LoginScreen onLoginSuccess={handleLoginSuccess} />
       </>
@@ -69,6 +71,7 @@ function App() {
     return (
       <>
         <Toaster position="top-center" richColors />
+        <UpdateNotifier />
         <AlertModal />
         <SettingsView onClose={() => setCurrentView('main')} />
       </>
@@ -78,6 +81,7 @@ function App() {
   return (
     <>
       <Toaster position="top-center" richColors />
+      <UpdateNotifier />
       <PrintListener />
       <AlertModal />
       {role === 'cook' ? (

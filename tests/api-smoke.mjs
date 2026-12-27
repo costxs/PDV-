@@ -79,6 +79,7 @@ if (sse) {
   const second = evA.events.filter((e) => e.type === 'print' && e.status === 'pending').at(-1);
   ok('comanda nova só com os itens novos', second?.items?.length === 1 && second.items[0].quantity === 3, JSON.stringify(second));
   ok('observação vai na comanda', second?.items?.[0]?.observation === 'sem gelo', JSON.stringify(second));
+  ok('comanda traz a hora em que a mesa abriu (primeiro pedido)', second?.createdAt === viaEvents.d.createdAt && ticket?.createdAt === viaEvents.d.createdAt, JSON.stringify([second?.createdAt, viaEvents.d.createdAt]));
   const saved = (await call('GET', `/orders/${viaEvents.d.id}`, wt)).d.items;
   ok('observação gravada no pedido', saved.some((i) => i.quantity === 3 && i.observation === 'sem gelo') && saved.some((i) => i.quantity === 1 && i.observation === null), JSON.stringify(saved));
   await call('POST', '/print-requests', wt, { orderId: viaEvents.d.id, type: 'bill' });
@@ -156,7 +157,10 @@ if (sse) {
   const byEmail = await call('POST', '/login', null, { email: ' Dono@Rest-A.test ', password: 'senha-forte-1' });
   ok('login por email', byEmail.s === 200 && byEmail.d.user.restaurantId === a.user.restaurantId && byEmail.d.user.email === 'dono@rest-a.test', JSON.stringify(byEmail.d));
   ok('login por email com senha errada', (await call('POST', '/login', null, { email: 'dono@rest-a.test', password: 'errada-123' })).s === 401);
-  ok('login por email inexistente', (await call('POST', '/login', null, { email: 'ninguem@rest-a.test', password: 'senha-forte-1' })).s === 401);
+  const wrongPass = await call('POST', '/login', null, { email: 'dono@rest-a.test', password: 'errada-456' });
+  const noAccount = await call('POST', '/login', null, { email: 'ninguem@rest-a.test', password: 'senha-forte-1' });
+  ok('login por email inexistente', noAccount.s === 401);
+  ok('email: mesma mensagem com ou sem conta', wrongPass.d.error === noAccount.d.error && /código do restaurante/.test(noAccount.d.error), noAccount.d.error);
   ok('login antigo continua', (await login('rest-a', 'dono', 'senha-forte-1')).s === 200);
   ok('funcionário sem email recusado', (await call('POST', '/users', a.token, { name: 'S', username: 'sem', password: 'senha-sem-email', role: 'WAITER' })).s === 400);
   ok('funcionário com email de outro recusado', (await call('POST', '/users', a.token, { name: 'S', username: 'sem', email: 'dono@rest-b.test', password: 'senha-sem-email', role: 'WAITER' })).s === 400);

@@ -59,6 +59,9 @@ export const MenuImportModal = ({ categories, existing, onClose, onImported }: P
     const selected = rows.filter((r) => r.include);
     const invalid = selected.filter((r) => !r.name.trim() || !r.category.trim() || !(toPrice(r.priceText) > 0));
     const allOn = rows.length > 0 && selected.length === rows.length;
+    // Mesmo nome na mesma categoria: o servidor cadastra só o primeiro.
+    const repeatCount = new Map<string, number>();
+    for (const r of selected) { const k = `${norm(r.category)}|${norm(r.name)}`; repeatCount.set(k, (repeatCount.get(k) || 0) + 1); }
 
     const handleImport = async () => {
         if (!selected.length) return toast.warning('Selecione ao menos um produto.');
@@ -137,12 +140,14 @@ export const MenuImportModal = ({ categories, existing, onClose, onImported }: P
                                     {rows.map((r) => {
                                         const bad = r.include && (!r.name.trim() || !r.category.trim() || !(toPrice(r.priceText) > 0));
                                         const dup = existingKeys.has(`${norm(r.category)}|${norm(r.name)}`);
+                                        const repeated = r.include && (repeatCount.get(`${norm(r.category)}|${norm(r.name)}`) || 0) > 1;
                                         return (
                                             <tr key={r.key} data-testid="import-row" style={{ opacity: r.include ? 1 : 0.45, background: bad ? '#FFF5F5' : undefined }}>
                                                 <td style={cell}><input type="checkbox" aria-label="Incluir" checked={r.include} onChange={(e) => update(r.key, { include: e.target.checked })} /></td>
                                                 <td style={cell}>
                                                     <input aria-label="Nome" value={r.name} maxLength={120} onChange={(e) => update(r.key, { name: e.target.value })} style={{ ...field, borderColor: bad && !r.name.trim() ? '#E53935' : '#CCC' }} />
                                                     {dup && <div style={{ fontSize: 11, color: '#E65100', marginTop: 3 }}>Já cadastrado{updateExisting ? ': o preço será atualizado' : ': será ignorado'}</div>}
+                                                    {repeated && <div style={{ fontSize: 11, color: '#E65100', marginTop: 3 }}>Nome repetido nesta categoria: mude o nome para cadastrar os dois</div>}
                                                 </td>
                                                 <td style={cell}><input aria-label="Preço" value={r.priceText} inputMode="decimal" onChange={(e) => update(r.key, { priceText: e.target.value })} style={{ ...field, borderColor: bad && !(toPrice(r.priceText) > 0) ? '#E53935' : '#CCC' }} /></td>
                                                 <td style={cell}><input aria-label="Categoria" list="menu-import-categories" value={r.category} maxLength={60} onChange={(e) => update(r.key, { category: e.target.value })} style={{ ...field, borderColor: bad && !r.category.trim() ? '#E53935' : '#CCC' }} /></td>

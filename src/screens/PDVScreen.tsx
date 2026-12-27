@@ -315,7 +315,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
     const userStr = localStorage.getItem('pdv_user');
     const restaurantId = userStr ? JSON.parse(userStr).restaurantId : null;
 
-    await fetch(`${API_URL}/orders`, {
+    const savedRes = await fetch(`${API_URL}/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -329,6 +329,10 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
       })
     });
 
+    // O servidor devolve o pedido aberto da mesa: createdAt é a hora do primeiro lançamento.
+    const savedOrder = savedRes.ok ? await savedRes.json().catch(() => null) : null;
+    const openedAt = savedOrder?.createdAt || currentOrders[0]?.createdAt || new Date();
+
     // --- IMPRESSÃO DA COMANDA DE COZINHA ---
     if (newItems.length > 0 && (window as any).electronAPI) {
       const { printers } = useSettingsStore.getState();
@@ -340,6 +344,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
           tableNum: selectedTable,
           items: newItems,
           waiterName: currentUserName || 'Atendente',
+          openedAt,
           paperSize: printer.paperSize || '58mm'
         };
 
@@ -417,7 +422,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
             })),
             orderId: currentOrders[0]?.id || selectedTable,
             waiterName: currentUserName || 'Atendente',
-            createdDate: currentOrders[0]?.created_at || new Date(),
+            createdDate: currentOrders[0]?.createdAt || currentOrders[0]?.created_at || new Date(),
             peopleCount: 1,
             paperSize: printer.paperSize || '58mm'
           };
@@ -1291,6 +1296,7 @@ const SalesView = ({ theme }: any) => {
           observation: item.observation || item.notes
         })),
         waiterName: sale.waiterName || sale.clientName || 'Atendente',
+        openedAt: sale.createdAt,
         paperSize: printer.paperSize || '58mm'
       };
 

@@ -87,8 +87,8 @@ const PrintOptionsSettings = () => {
     const { printOptions, updatePrintOptions } = useSettingsStore();
     const { showAlert } = useAlertStore();
 
-    const [formName, setFormName] = useState(printOptions?.restaurantName || 'RESTAURANTE NYPH');
-    const [formFooter, setFormFooter] = useState(printOptions?.footerMessage || 'OBRIGADO PELA PREFERÊNCIA!');
+    const [formName, setFormName] = useState(printOptions?.restaurantName ?? '');
+    const [formFooter, setFormFooter] = useState(printOptions?.footerMessage ?? '');
 
     const handleSave = () => {
         updatePrintOptions({
@@ -108,10 +108,10 @@ const PrintOptionsSettings = () => {
                     type="text"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    placeholder="Ex: RESTAURANTE NYPH"
+                    placeholder="Ex: SABORES SALINAS"
                     style={{ width: '100%', padding: '10px', border: '1px solid #DDD', borderRadius: '4px', outline: 'none', boxSizing: 'border-box' }}
                 />
-                <p style={{ fontSize: '11px', color: '#999', margin: '5px 0 0 0' }}>Sairá impresso no topo de todos os cupons não-fiscais e pedidos da cozinha.</p>
+                <p style={{ fontSize: '11px', color: '#999', margin: '5px 0 0 0' }}>Sai no topo da comanda da cozinha e da conferência de mesa. Deixe vazio para não imprimir.</p>
             </div>
 
             <div style={{ marginBottom: '25px' }}>
@@ -123,6 +123,7 @@ const PrintOptionsSettings = () => {
                     placeholder="Ex: OBRIGADO PELA PREFERÊNCIA!"
                     style={{ width: '100%', padding: '10px', border: '1px solid #DDD', borderRadius: '4px', outline: 'none', boxSizing: 'border-box' }}
                 />
+                <p style={{ fontSize: '11px', color: '#999', margin: '5px 0 0 0' }}>Sai no final da conferência de mesa.</p>
             </div>
 
             <button
