@@ -105,7 +105,7 @@ export const ReportsView = ({ theme }: { theme: any }) => {
                     </div>
                     <div>
                         <div style={{ fontSize: '14px', color: '#757575', marginBottom: '4px' }}>Produto Mais Vendido</div>
-                        <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#212121' }}>{bestProduct.name}</div>
+                        <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#2A1440' }}>{bestProduct.name}</div>
                         <div style={{ fontSize: '13px', color: '#4CAF50', fontWeight: '600' }}>{bestProduct.count} unidades</div>
                     </div>
                 </div>
@@ -117,7 +117,7 @@ export const ReportsView = ({ theme }: { theme: any }) => {
                     </div>
                     <div>
                         <div style={{ fontSize: '14px', color: '#757575', marginBottom: '4px' }}>Garçom Destaque</div>
-                        <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#212121' }}>{topWaiter.name}</div>
+                        <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#2A1440' }}>{topWaiter.name}</div>
                         <div style={{ fontSize: '13px', color: '#FF9800', fontWeight: '600' }}>{topWaiter.count} pedidos lançados</div>
                     </div>
                 </div>
@@ -128,7 +128,7 @@ export const ReportsView = ({ theme }: { theme: any }) => {
             <div style={{ backgroundColor: 'white', padding: '24px', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', height: '400px', display: 'flex', flexDirection: 'column' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
                     <TrendingUp size={20} color={theme.primary} />
-                    <h3 style={{ fontSize: '18px', fontWeight: 'bold', color: '#212121', margin: 0 }}>Evolução Mensal (Receita)</h3>
+                    <h3 style={{ fontSize: '18px', fontWeight: 'bold', color: '#2A1440', margin: 0 }}>Evolução Mensal (Receita)</h3>
                 </div>
 
                 <div style={{ flex: 1, width: '100%' }}>

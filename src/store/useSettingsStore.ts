@@ -13,6 +13,7 @@ export interface PrinterConfig {
 
 export interface PrintOptions {
     restaurantName: string;
+    cnpj?: string; // Só letras e números, sem pontuação
     footerMessage: string;
 }
 
@@ -31,6 +32,7 @@ export const useSettingsStore = create<SettingsState>()(
             printers: [],
             printOptions: {
                 restaurantName: '',
+                cnpj: '',
                 footerMessage: 'OBRIGADO PELA PREFERENCIA!'
             },
             addPrinter: (printer) => set((state) => ({ printers: [...state.printers, printer] })),

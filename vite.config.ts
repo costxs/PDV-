@@ -24,10 +24,10 @@ export default defineConfig({
 
       // CONFIGURAÇÃO DO MANIFESTO (Como o app parece no celular):
       manifest: {
-        name: 'Restaurante NYPH', // Nome completo que aparece na instalação
-        short_name: 'NYPH PDV',   // Nome curto que fica embaixo do ícone
+        name: 'Sálvia PDV', // Nome completo que aparece na instalação
+        short_name: 'Sálvia', // Nome curto que fica embaixo do ícone
         description: 'Sistema de gestão de pedidos e cozinha',
-        theme_color: '#7C3AED',   // Cor da barra de status (Roxo do seu tema)
+        theme_color: '#5B2A86',   // Cor da barra de status (Roxo do seu tema)
         background_color: '#ffffff',
         display: 'standalone',    // Remove a barra de URL do navegador (parece app nativo)
         orientation: 'portrait',  // Opcional: força o celular a ficar em pé (bom para garçons)
@@ -52,7 +52,7 @@ export default defineConfig({
       // CONFIGURAÇÃO DE CACHE (Limpeza):
       workbox: {
         // Define quais tipos de arquivo serão salvos no celular
-        globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // Remove caches de versões antigas para não ocupar espaço no celular do garçom
         cleanupOutdatedCaches: true,
       },

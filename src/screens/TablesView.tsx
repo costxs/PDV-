@@ -244,7 +244,7 @@ export const TablesView: React.FC<any> = ({ theme }) => {
                     {/* Barra Adicionar */}
                     <div style={{ backgroundColor: '#F5F5F5', padding: '15px 20px', borderBottom: '1px solid #DDD' }}>
                         <div style={{ display: 'flex', gap: '10px' }}>
-                            <button onClick={() => setIsModalOpen(true)} style={{ backgroundColor: '#FF9800', border: 'none', borderRadius: '4px', width: '45px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'white', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
+                            <button onClick={() => setIsModalOpen(true)} style={{ backgroundColor: '#5B2A86', border: 'none', borderRadius: '4px', width: '45px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'white', boxShadow: '0 2px 5px rgba(0,0,0,0.1)' }}>
                                 <Plus size={24} />
                             </button>
                             <div style={{ flex: 1, position: 'relative' }}>
@@ -286,7 +286,7 @@ export const TablesView: React.FC<any> = ({ theme }) => {
                         {/* 2. NOVOS ITENS (Amarelo/Editável) */}
                         {cart.length > 0 && (
                             <div>
-                                <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#FF9800', marginBottom: '10px', textTransform: 'uppercase' }}>Novos Itens (Não enviados)</div>
+                                <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#5B2A86', marginBottom: '10px', textTransform: 'uppercase' }}>Novos Itens (Não enviados)</div>
                                 {cart.map((item) => (
                                     <div key={item.tempId} style={{
                                         backgroundColor: '#FFF8E1', marginBottom: '8px', padding: '12px',
@@ -321,14 +321,14 @@ export const TablesView: React.FC<any> = ({ theme }) => {
                             <div style={{ fontSize: '12px', color: '#D32F2F', marginBottom: 5, textAlign: 'center' }}>
                                 Total para confirmar: R$ {totalCart.toFixed(2)}
                             </div>
-                            <button onClick={handleConfirmOrder} style={{ width: '100%', padding: '12px', background: '#FF9800', border: 'none', borderRadius: '4px', color: 'white', fontWeight: 'bold', cursor: 'pointer', textTransform: 'uppercase' }}>
+                            <button onClick={handleConfirmOrder} style={{ width: '100%', padding: '12px', background: '#5B2A86', border: 'none', borderRadius: '4px', color: 'white', fontWeight: 'bold', cursor: 'pointer', textTransform: 'uppercase' }}>
                                 Confirmar Pedido
                             </button>
                         </div>
                     )}
 
                     {/* RODAPÉ FIXO ESCURO */}
-                    <div style={{ backgroundColor: '#333', color: 'white', padding: '15px 20px' }}>
+                    <div style={{ backgroundColor: '#2A1440', color: 'white', padding: '15px 20px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                             <span style={{ fontSize: '14px', color: '#BBB' }}>Total da Mesa:</span>
                             <span style={{ fontSize: '26px', fontWeight: 'bold' }}>R$ {totalTable.toFixed(2)}</span>
@@ -357,7 +357,7 @@ export const TablesView: React.FC<any> = ({ theme }) => {
             {isModalOpen && (
                 <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 9998 }}>
                     <div style={{ width: '800px', height: '550px', backgroundColor: 'white', display: 'flex', borderRadius: '4px', overflow: 'hidden' }}>
-                        <div style={{ width: '220px', backgroundColor: '#333', color: 'white', overflowY: 'auto' }}>
+                        <div style={{ width: '220px', backgroundColor: '#2A1440', color: 'white', overflowY: 'auto' }}>
                             {categories.map(cat => (
                                 <div key={cat} onClick={() => setSelectedCategory(cat)} style={{ padding: '15px', cursor: 'pointer', backgroundColor: selectedCategory === cat ? '#FF5722' : 'transparent', borderBottom: '1px solid #444' }}>{cat}</div>
                             ))}

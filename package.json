@@ -1,7 +1,7 @@
 {
   "name": "vite-react-typescript-starter",
   "private": true,
-  "version": "1.6.1",
+  "version": "1.7.0",
   "main": "main.cjs",
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "com.savora.pdv",
-    "productName": "Savora",
+    "productName": "Sálvia",
     "directories": {
       "output": "dist-electron"
     },
@@ -23,11 +23,13 @@
       "dist/**/*",
       "main.cjs",
       "preload.cjs",
+      "brand-print.cjs",
       "package.json"
     ],
     "win": {
       "icon": "public/logo.png",
-      "target": "nsis"
+      "target": "nsis",
+      "executableName": "Savora"
     },
     "publish": [
       {
@@ -36,9 +38,16 @@
         "repo": "PDV-",
         "releaseType": "release"
       }
-    ]
+    ],
+    "nsis": {
+      "artifactName": "Salvia-Setup-${version}.${ext}",
+      "shortcutName": "Sálvia",
+      "uninstallDisplayName": "Sálvia ${version}"
+    }
   },
   "dependencies": {
+    "@fontsource/figtree": "^6.0.1",
+    "@fontsource/overlock": "^6.0.0",
     "@use-gesture/react": "^10.3.1",
     "electron-pos-printer": "^1.4.0",
     "electron-updater": "^6.8.11",

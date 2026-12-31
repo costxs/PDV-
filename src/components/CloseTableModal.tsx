@@ -77,10 +77,10 @@ export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) =>
 
     return (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.7)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 9999 }}>
-            <div style={{ width: '800px', backgroundColor: '#EEE', borderRadius: '4px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.5)', fontFamily: 'sans-serif' }}>
+            <div style={{ width: '800px', backgroundColor: '#EEE', borderRadius: '4px', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.5)', fontFamily: 'Figtree, sans-serif' }}>
 
                 {/* HEADER ESCURO */}
-                <div style={{ backgroundColor: '#333', color: 'white', padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ backgroundColor: '#2A1440', color: 'white', padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <h3 style={{ margin: 0, textTransform: 'uppercase' }}>FECHAR MESA {tableNum}</h3>
                     <X cursor="pointer" onClick={onClose} />
                 </div>
@@ -94,7 +94,7 @@ export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) =>
                         <div style={{ flex: 1, overflowY: 'auto' }}>
                             {order?.items?.map((item: any, idx: number) => (
                                 <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #F0F0F0', fontSize: '13px' }}>
-                                    <span>{item.quantity}x {item.product?.name}</span>
+                                    <span>{item.quantity}x {item.product?.name || item.name}</span>
                                     <span>R$ {(item.price * item.quantity).toFixed(2)}</span>
                                 </div>
                             ))}
@@ -143,7 +143,7 @@ export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) =>
 
                         {/* Taxa de Serviço */}
                         <div style={{ background: 'white', padding: '10px', borderRadius: '4px', border: '1px solid #DDD', display: 'flex', alignItems: 'center', marginTop: '10px' }}>
-                            <Calculator size={20} color="#FF9800" />
+                            <Calculator size={20} color="#557550" />
                             <span style={{ marginLeft: 10, flex: 1, fontWeight: 'bold', color: '#555' }}>Taxa / Gorjeta (10%)</span>
                             <input
                                 type="number"
@@ -182,7 +182,7 @@ export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) =>
                                 disabled={remaining > 0.01}
                                 style={{
                                     padding: '12px 30px', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold', color: 'white',
-                                    backgroundColor: remaining > 0.01 ? '#999' : '#FF9800'
+                                    backgroundColor: remaining > 0.01 ? '#999' : '#5B2A86'
                                 }}
                             >
                                 Fechar Mesa

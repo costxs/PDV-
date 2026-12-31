@@ -114,17 +114,17 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
 
   // Tema
   const theme = {
-    primary: '#6200EE',
-    primaryDark: '#3700B3',
+    primary: '#5B2A86',
+    primaryDark: '#2A1440',
     iconGray: '#757575',
-    bgApp: '#F4F6F8',
+    bgApp: '#F4F1F9',
     surface: '#FFFFFF',
-    textMain: '#212121',
+    textMain: '#2A1440',
     textSecondary: '#757575',
     status: {
-      free: '#00C853',
-      occupied: '#FFC107',
-      billing: '#6200EE',
+      free: '#FFFFFF',
+      occupied: '#5B2A86',
+      billing: '#C9D8C3',
       reserved: '#FFAB00',
     }
   };
@@ -554,10 +554,10 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
   };
 
   return (
-    <div className="nao-imprimir" style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'Inter, sans-serif', backgroundColor: theme.bgApp }}>
+    <div className="nao-imprimir" style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'Figtree, sans-serif', backgroundColor: theme.bgApp }}>
 
       {/* 1. HEADER GLOBAL */}
-      <header style={{ backgroundColor: theme.surface, height: '70px', display: 'flex', alignItems: 'center', borderBottom: '1px solid #E0E0E0', boxShadow: '0 2px 10px rgba(98, 0, 238, 0.1)' }}>
+      <header style={{ backgroundColor: theme.surface, height: '70px', display: 'flex', alignItems: 'center', borderBottom: '1px solid #E0E0E0', boxShadow: '0 2px 10px rgba(91, 42, 134, 0.1)' }}>
         <div style={{ width: '200px', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid #EEEEEE', background: theme.surface }}>
           <AnimatedLogo />
         </div>
@@ -613,7 +613,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
       {activeTopTab === 'pdv' ? (
         // === VIEW 1: MESAS (PDV) ===
         <>
-          <div style={{ backgroundColor: '#2D2D2D', padding: '0 24px', height: '45px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ backgroundColor: '#FFFFFF', borderBottom: '1px solid #DDD3E8', padding: '0 24px', height: '48px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', height: '100%' }}>
               <DarkTab label="Mesas" active={activeSubTab === 'Mesas'} onClick={() => setActiveSubTab('Mesas')} theme={theme} />
               <DarkTab label="Balcão" active={activeSubTab === 'Balcão'} onClick={() => setActiveSubTab('Balcão')} theme={theme} />
@@ -627,36 +627,35 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
           </div>
 
           <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-            <main style={{ flex: 1, padding: '24px', overflowY: 'auto', backgroundColor: '#F4F6F8' }}>
+            <main style={{ flex: 1, padding: '24px', overflowY: 'auto', backgroundColor: '#F4F1F9' }}>
               <div style={{ marginBottom: '20px', display: 'flex', gap: '10px' }}>
                 <ZonePill label="Salão Principal" active={activeZone === 'Salão Principal'} count={getOccupiedCount('Salão Principal')} onClick={() => setActiveZone('Salão Principal')} theme={theme} />
                 <ZonePill label="Área Externa" active={activeZone === 'Área Externa'} count={getOccupiedCount('Área Externa')} onClick={() => setActiveZone('Área Externa')} theme={theme} />
                 <ZonePill label="Frente" active={activeZone === 'Frente'} onClick={() => setActiveZone('Frente')} theme={theme} />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '16px' }}>
                 {filteredTables.map((table) => (
                   <ModernTableCard key={table.id} data={table} theme={theme} isSelected={selectedTable === table.id} onClick={() => handleSelectTable(table.id)} />
                 ))}
               </div>
             </main>
-            <aside style={{ width: '400px', backgroundColor: '#1F1D2B', borderLeft: '1px solid #2D303E', display: 'flex', flexDirection: 'column', color: 'white' }}>
+            <aside style={{ width: '400px', backgroundColor: '#FFFFFF', borderLeft: '1px solid #DDD3E8', display: 'flex', flexDirection: 'column', color: '#2A1440' }}>
               {selectedTable ? (
                 <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
 
                   {/* --- HEADER --- */}
                   <div style={{ padding: '24px 24px 10px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <h2 style={{ fontSize: '28px', fontWeight: 'bold', margin: '0 0 4px 0', color: 'white', letterSpacing: '0.5px' }}>MESA {selectedTable}</h2>
-                      <div style={{ fontSize: '13px', color: '#92909A' }}>
+                      <h2 style={{ fontSize: '34px', lineHeight: 1, margin: '0 0 6px 0', color: '#5B2A86' }}>Mesa {selectedTable}</h2>
+                      <div style={{ fontSize: '13px', color: '#5F5170' }}>
                         1 pessoas, {new Date().toLocaleDateString('pt-BR')} {new Date().toLocaleTimeString('pt-BR')}
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <div style={{
-                        width: '40px', height: '40px', borderRadius: '8px',
-                        backgroundColor: isLocked ? '#FF5252' : '#25D366',
+                        width: '40px', height: '40px', borderRadius: '16px 4px 16px 4px',
+                        backgroundColor: isLocked ? '#C62828' : '#557550',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        boxShadow: '0 4px 12px rgba(37, 211, 102, 0.2)'
                       }}>
                         {isLocked ? <Lock size={20} color="white" /> : <Smartphone size={20} color="white" />}
                       </div>
@@ -665,19 +664,17 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                         style={{
                           padding: '0 12px',
                           height: '40px',
-                          background: 'linear-gradient(135deg, #E2B568 0%, #C5A466 100%)',
+                          background: '#5B2A86',
                           border: 'none',
-                          borderRadius: '8px',
-                          color: '#1F1D2B',
+                          borderRadius: '16px 4px 16px 4px',
+                          color: 'white',
                           fontSize: '12px',
                           fontWeight: 'bold',
                           cursor: 'pointer',
-                          boxShadow: '0 4px 12px rgba(197, 164, 102, 0.2)',
-                          textTransform: 'uppercase',
                           whiteSpace: 'nowrap'
                         }}
                       >
-                        NOVO PEDIDO
+                        Novo pedido
                       </button>
                     </div>
                   </div>
@@ -685,16 +682,16 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                   {/* --- SEARCH --- */}
                   <div style={{ padding: '10px 24px 20px 24px' }}>
                     <div style={{
-                      backgroundColor: '#2D303E', borderRadius: '8px', padding: '0 15px', height: '48px',
-                      display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #393C49'
+                      backgroundColor: '#F4F1F9', borderRadius: '16px 4px 16px 4px', padding: '0 15px', height: '48px',
+                      display: 'flex', alignItems: 'center', gap: '10px', border: '1px solid #DDD3E8'
                     }}>
-                      <Search size={20} color="#ABBBC2" />
+                      <Search size={20} color="#5F5170" />
                       <input
                         type="text"
                         placeholder="Buscar produto..."
                         onFocus={() => setIsModalOpen(true)}
                         style={{
-                          background: 'transparent', border: 'none', color: 'white', width: '100%',
+                          background: 'transparent', border: 'none', color: '#2A1440', width: '100%',
                           height: '100%', fontSize: '14px', outline: 'none'
                         }}
                       />
@@ -703,41 +700,41 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
 
                   {/* --- CURRENT ORDER TITLE --- */}
                   <div style={{ padding: '0 24px', marginBottom: '10px' }}>
-                    <h3 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0, color: 'white' }}>Current Order</h3>
+                    <h3 style={{ fontSize: '20px', margin: 0, color: '#2A1440' }}>Pedido atual</h3>
                   </div>
 
                   {/* --- LIST HEADER --- */}
                   <div style={{
                     padding: '0 24px 10px 24px', display: 'grid', gridTemplateColumns: '2fr 1.5fr 1fr',
-                    fontSize: '13px', color: '#92909A', borderBottom: '1px solid #393C49'
+                    fontSize: '13px', color: '#5F5170', borderBottom: '1px solid #DDD3E8'
                   }}>
-                    <div>Product</div>
-                    <div style={{ textAlign: 'center' }}>Quantity</div>
-                    <div style={{ textAlign: 'right' }}>Price</div>
+                    <div>Produto</div>
+                    <div style={{ textAlign: 'center' }}>Quantidade</div>
+                    <div style={{ textAlign: 'right' }}>Preço</div>
                   </div>
 
                   {/* --- LISTA DE ITENS --- */}
                   <div style={{ flex: 1, overflowY: 'auto', padding: '10px 24px' }}>
                     {cart.length === 0 ? (
-                      <div style={{ textAlign: 'center', color: '#555', marginTop: '50px' }}>Nenhum item na mesa</div>
+                      <div style={{ textAlign: 'center', color: '#5F5170', marginTop: '50px' }}>Nenhum item na mesa</div>
                     ) : (
                       cart.map((item, index) => (
                         <div key={index} style={{
-                          marginBottom: '15px', paddingBottom: '15px', borderBottom: '1px solid #2D303E'
+                          marginBottom: '15px', paddingBottom: '15px', borderBottom: '1px solid #E4DBEE'
                         }}>
                           {/* Top Row: Name and Price */}
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                            <div style={{ color: 'white', fontWeight: '500', fontSize: '15px', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <div style={{ color: '#2A1440', fontWeight: '500', fontSize: '15px', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {item.name}
                             </div>
-                            <div style={{ color: 'white', fontWeight: 'bold' }}>
+                            <div style={{ color: '#2A1440', fontWeight: 'bold' }}>
                               R$ {(item.price * item.quantity).toFixed(2)}
                             </div>
                           </div>
 
                           {/* Bottom Row: Controls */}
                           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 1fr', alignItems: 'center' }}>
-                            <div style={{ fontSize: '12px', color: '#92909A' }}>
+                            <div style={{ fontSize: '12px', color: '#5F5170' }}>
                               {item.saved ? 'Enviado' : 'Novo'}
                             </div>
 
@@ -746,25 +743,25 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                               {!item.saved ? (
                                 <>
                                   <button onClick={() => updateQuantity(item.tempId, -1)} style={{
-                                    width: '28px', height: '28px', backgroundColor: '#2D303E', border: '1px solid #393C49',
-                                    borderRadius: '6px', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                    width: '28px', height: '28px', backgroundColor: '#F4F1F9', border: '1px solid #DDD3E8',
+                                    borderRadius: '6px', color: '#5B2A86', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
                                   }}><Minus size={14} /></button>
                                   <span style={{ fontWeight: 'bold', fontSize: '14px', minWidth: '20px', textAlign: 'center' }}>{item.quantity}</span>
                                   <button onClick={() => updateQuantity(item.tempId, 1)} style={{
-                                    width: '28px', height: '28px', backgroundColor: '#2D303E', border: '1px solid #393C49',
-                                    borderRadius: '6px', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                    width: '28px', height: '28px', backgroundColor: '#F4F1F9', border: '1px solid #DDD3E8',
+                                    borderRadius: '6px', color: '#5B2A86', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
                                   }}><Plus size={14} /></button>
                                 </>
                               ) : (
-                                <span style={{ color: '#92909A', fontWeight: 'bold' }}>x{item.quantity}</span>
+                                <span style={{ color: '#5F5170', fontWeight: 'bold' }}>x{item.quantity}</span>
                               )}
                             </div>
 
                             <div style={{ textAlign: 'right' }}>
                               {!item.saved && (
                                 <button onClick={() => removeFromCart(item.tempId)} style={{
-                                  background: 'transparent', border: '1px solid #FF5252', borderRadius: '6px', width: '28px', height: '28px',
-                                  color: '#FF5252', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
+                                  background: 'transparent', border: '1px solid #C62828', borderRadius: '6px', width: '28px', height: '28px',
+                                  color: '#C62828', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
                                 }}><Trash2 size={14} /></button>
                               )}
                             </div>
@@ -775,11 +772,11 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                   </div>
 
                   {/* --- FOOTER --- */}
-                  <div style={{ backgroundColor: '#1F1D2B', borderTop: '1px solid #393C49', padding: '24px' }}>
+                  <div style={{ backgroundColor: '#FFFFFF', borderTop: '1px solid #DDD3E8', padding: '24px' }}>
 
                     {/* Unsaved Total */}
                     {hasUnsavedItems && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px', color: '#ABBBC2', fontSize: '14px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px', color: '#5F5170', fontSize: '14px' }}>
                         <span>Total para confirmar:</span>
                         <span>R$ {cart.filter(i => !i.saved).reduce((acc, item) => acc + (item.price * item.quantity), 0).toFixed(2)}</span>
                       </div>
@@ -788,8 +785,8 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                     {/* Main Total */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '20px' }}>
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ color: '#ABBBC2', fontSize: '14px', marginBottom: '5px' }}>Total</span>
-                        <span style={{ fontSize: '32px', fontWeight: 'bold', color: 'white' }}>
+                        <span style={{ color: '#5F5170', fontSize: '14px', marginBottom: '5px' }}>Total</span>
+                        <span style={{ fontSize: '32px', fontWeight: 'bold', color: '#2A1440' }}>
                           R$ {cart.reduce((acc, item) => acc + (item.price * item.quantity), 0).toFixed(2)}
                         </span>
                       </div>
@@ -799,29 +796,29 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                     {hasUnsavedItems ? (
                       <div style={{ display: 'flex', gap: '15px' }}>
                         <button style={{
-                          flex: 1, height: '50px', backgroundColor: '#2D303E', border: '1px solid #393C49', borderRadius: '8px',
-                          color: '#EA7C69', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px'
+                          flex: 1, height: '50px', backgroundColor: '#F4F1F9', border: '1px solid #DDD3E8', borderRadius: '16px 4px 16px 4px',
+                          color: '#5B2A86', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px'
                         }}>Cancelar</button>
                         <button onClick={handleConfirmOrder} style={{
-                          flex: 1, height: '50px', backgroundColor: '#EA7C69', border: 'none', borderRadius: '8px',
-                          color: 'white', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px', boxShadow: '0 8px 24px rgba(234, 124, 105, 0.3)'
-                        }}>Confirmar Pedido</button>
+                          flex: 1, height: '50px', backgroundColor: '#5B2A86', border: 'none', borderRadius: '16px 4px 16px 4px',
+                          color: 'white', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px'
+                        }}>Confirmar pedido</button>
                       </div>
                     ) : (
                       <div style={{ display: 'flex', gap: '15px' }}>
                         <button style={{
-                          width: '50px', height: '50px', backgroundColor: '#2D303E', border: '1px solid #393C49', borderRadius: '8px',
-                          color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                          width: '50px', height: '50px', backgroundColor: '#F4F1F9', border: '1px solid #DDD3E8', borderRadius: '16px 4px 16px 4px',
+                          color: '#5B2A86', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
                         }}>%</button>
                         <button
                           onClick={() => !isLocked && handleCloseTable()}
                           disabled={isLocked}
                           style={{
-                            flex: 1, height: '50px', backgroundColor: '#C5A466', border: 'none', borderRadius: '8px',
-                            color: '#1F1D2B', fontWeight: 'bold', cursor: isLocked ? 'not-allowed' : 'pointer', fontSize: '14px', textTransform: 'uppercase',
+                            flex: 1, height: '50px', backgroundColor: '#5B2A86', border: 'none', borderRadius: '16px 4px 16px 4px',
+                            color: 'white', fontWeight: 'bold', cursor: isLocked ? 'not-allowed' : 'pointer', fontSize: '14px',
                             opacity: isLocked ? 0.5 : 1
                           }}>
-                          {isLocked ? 'Bloqueado' : 'Fechar Mesa'}
+                          {isLocked ? 'Bloqueado' : 'Fechar mesa'}
                         </button>
                       </div>
                     )}
@@ -829,12 +826,12 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                 </div>
               ) : (
                 <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-                  <div style={{ width: '80px', height: '80px', borderRadius: '50%', backgroundColor: '#2D303E', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Utensils size={32} color="#C5A466" />
+                  <div style={{ width: '80px', height: '80px', borderRadius: '50%', backgroundColor: '#F4F1F9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Utensils size={32} color="#5B2A86" />
                   </div>
                   <div style={{ textAlign: 'center' }}>
-                    <h3 style={{ color: 'white', margin: '0 0 10px 0' }}>Nenhuma Mesa Selecionada</h3>
-                    <p style={{ color: '#92909A', margin: 0 }}>Selecione uma mesa para ver os pedidos</p>
+                    <h3 style={{ color: '#2A1440', margin: '0 0 10px 0' }}>Nenhuma mesa selecionada</h3>
+                    <p style={{ color: '#5F5170', margin: 0 }}>Selecione uma mesa para ver os pedidos</p>
                   </div>
                 </div>
               )}
@@ -847,8 +844,8 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                 <div style={{ width: '900px', height: '600px', backgroundColor: 'white', borderRadius: '8px', display: 'flex', overflow: 'hidden', boxShadow: '0 20px 50px rgba(0,0,0,0.5)' }}>
 
                   {/* Esquerda: Categorias */}
-                  <div style={{ width: '250px', backgroundColor: '#333', color: 'white', display: 'flex', flexDirection: 'column' }}>
-                    <div style={{ padding: '20px', borderBottom: '1px solid #444', fontWeight: 'bold' }}>CATEGORIAS</div>
+                  <div style={{ width: '250px', backgroundColor: '#2A1440', color: 'white', display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ padding: '20px', borderBottom: '1px solid rgba(255,255,255,0.14)', fontWeight: 'bold' }}>CATEGORIAS</div>
                     <div style={{ overflowY: 'auto', flex: 1 }}>
                       {categories.map(cat => (
                         <div
@@ -856,8 +853,8 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                           onClick={() => setSelectedCategory(cat)}
                           style={{
                             padding: '15px 20px', cursor: 'pointer',
-                            backgroundColor: selectedCategory === cat ? '#FF5722' : 'transparent', // Laranja se selecionado
-                            borderBottom: '1px solid #444', transition: 'background 0.2s'
+                            backgroundColor: selectedCategory === cat ? '#5B2A86' : 'transparent',
+                            borderBottom: '1px solid rgba(255,255,255,0.14)', transition: 'background 0.2s'
                           }}
                         >
                           {cat}
@@ -868,7 +865,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
 
                   {/* Direita: Lista de Produtos */}
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                    <div style={{ padding: '15px', backgroundColor: '#444', color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ padding: '15px 20px', backgroundColor: '#5B2A86', color: 'white', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span>ADICIONAR ITEM</span>
                       <button onClick={() => setIsModalOpen(false)} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}><X /></button>
                     </div>
@@ -968,7 +965,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                 printers.map((p, idx) => (
                   <div key={idx} style={{ padding: '10px', border: '1px solid #EEE', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <Printer size={20} color={p.isDefault ? '#6200EE' : '#666'} />
+                      <Printer size={20} color={p.isDefault ? '#5B2A86' : '#666'} />
                       <div>
                         <div style={{ fontWeight: 'bold' }}>{p.name}</div>
                         <div style={{ fontSize: '12px', color: '#888' }}>{p.description || 'Sem descrição'}</div>
@@ -981,7 +978,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '10px', borderTop: '1px solid #EEE' }}>
-              <button onClick={() => setIsPrinterModalOpen(false)} style={{ padding: '10px 20px', background: '#6200EE', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>OK</button>
+              <button onClick={() => setIsPrinterModalOpen(false)} style={{ padding: '10px 20px', background: '#5B2A86', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>OK</button>
             </div>
           </div>
         </div>
@@ -1000,7 +997,7 @@ const DashboardRouter = ({ theme, defaultModule = 'sales' }: { theme: any, defau
   }, [defaultModule]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, backgroundColor: '#F0F2F5' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, backgroundColor: '#F4F1F9' }}>
 
       {/* BARRA DE NAVEGAÇÃO TIPO PÍLULA (Visual Limpo) */}
       <div style={{
@@ -1050,7 +1047,7 @@ const DashboardRouter = ({ theme, defaultModule = 'sales' }: { theme: any, defau
             color: theme.textMain,
             border: '1px solid #DDD',
             padding: '10px 20px',
-            borderRadius: '30px', // Botão arredondado também
+            borderRadius: '16px 4px 16px 4px',
             cursor: 'pointer',
             fontSize: '13px',
             fontWeight: '600',
@@ -1126,7 +1123,7 @@ const TipsView = ({ theme }: any) => {
           <button
             onClick={() => setSelectedShift(null)}
             style={{
-              padding: '6px 15px', borderRadius: '20px', border: '1px solid #DDD', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
+              padding: '6px 15px', borderRadius: '12px 3px 12px 3px', border: '1px solid #DDD3E8', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
               background: selectedShift === null ? theme.primary : 'white',
               color: selectedShift === null ? 'white' : '#666'
             }}
@@ -1138,7 +1135,7 @@ const TipsView = ({ theme }: any) => {
               key={s.id}
               onClick={() => setSelectedShift(s)}
               style={{
-                padding: '6px 15px', borderRadius: '20px', border: '1px solid #DDD', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
+                padding: '6px 15px', borderRadius: '12px 3px 12px 3px', border: '1px solid #DDD3E8', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
                 background: selectedShift?.id === s.id ? theme.primary : 'white',
                 color: selectedShift?.id === s.id ? 'white' : '#666'
               }}
@@ -1195,7 +1192,7 @@ const DashboardPillTab = ({ label, isActive, onClick, badge, theme }: any) => (
     onClick={onClick}
     style={{
       padding: '10px 20px',
-      borderRadius: '30px', // Borda bem arredondada (Pílula)
+      borderRadius: '16px 4px 16px 4px',
       border: isActive ? `2px solid ${theme.primary}` : '1px solid #E0E0E0',
       backgroundColor: isActive ? 'white' : '#F5F5F5',
       color: isActive ? theme.primary : theme.textSecondary,
@@ -1351,7 +1348,7 @@ const SalesView = ({ theme }: any) => {
           <button
             onClick={() => setSelectedShift(null)}
             style={{
-              padding: '6px 15px', borderRadius: '20px', border: '1px solid #DDD', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
+              padding: '6px 15px', borderRadius: '12px 3px 12px 3px', border: '1px solid #DDD3E8', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
               background: selectedShift === null ? theme.primary : 'white',
               color: selectedShift === null ? 'white' : '#666'
             }}
@@ -1363,7 +1360,7 @@ const SalesView = ({ theme }: any) => {
               key={s.id}
               onClick={() => setSelectedShift(s)}
               style={{
-                padding: '6px 15px', borderRadius: '20px', border: '1px solid #DDD', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
+                padding: '6px 15px', borderRadius: '12px 3px 12px 3px', border: '1px solid #DDD3E8', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold',
                 background: selectedShift?.id === s.id ? theme.primary : 'white',
                 color: selectedShift?.id === s.id ? 'white' : '#666'
               }}
@@ -1485,7 +1482,7 @@ const StatusBadge = ({ status }: { status: OrderStatus }) => {
   }
   if (status === 'Finalizado') {
     return (
-      <span style={{ color: '#00C853', fontWeight: 'bold', fontSize: '12px' }}>
+      <span style={{ color: '#3F6239', fontWeight: 'bold', fontSize: '13px' }}>
         Finalizado
       </span>
     );
@@ -1496,7 +1493,7 @@ const StatusBadge = ({ status }: { status: OrderStatus }) => {
 const SummaryItem = ({ label, value, isBold }: any) => (
   <div style={{ backgroundColor: 'white', padding: '15px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
     <div style={{ fontSize: '12px', color: '#666' }}>{label}</div>
-    <div style={{ fontSize: '18px', fontWeight: isBold ? '900' : '600', color: '#212121' }}>{value}</div>
+    <div style={{ fontSize: '18px', fontWeight: isBold ? '900' : '600', color: '#2A1440' }}>{value}</div>
   </div>
 );
 
@@ -1516,41 +1513,39 @@ const FilterSelect = ({ label }: any) => (
 );
 
 // (Componentes da tela anterior mantidos)
-const DarkTab = ({ label, active, onClick, theme }: any) => (
-  <button onClick={onClick} style={{ padding: '0 20px', height: '100%', border: 'none', backgroundColor: active ? 'rgba(255,255,255,0.05)' : 'transparent', color: active ? theme.primary : '#BDBDBD', fontWeight: active ? '600' : '500', cursor: 'pointer', fontSize: '14px', borderBottom: active ? `3px solid ${theme.primary}` : '3px solid transparent', transition: 'all 0.2s' }}>{label}</button>
+const DarkTab = ({ label, active, onClick }: any) => (
+  <button onClick={onClick} style={{ padding: '0 20px', height: '100%', border: 'none', backgroundColor: 'transparent', color: active ? '#5B2A86' : '#5F5170', fontWeight: active ? '700' : '500', cursor: 'pointer', fontSize: '15px', borderBottom: active ? '3px solid #5B2A86' : '3px solid transparent', transition: 'all 0.2s' }}>{label}</button>
 );
-const ZonePill = ({ label, active, count, theme, onClick }: any) => (
-  <button onClick={onClick} style={{ padding: '8px 16px', borderRadius: '4px', border: active ? `1px solid ${theme.primary}` : '1px solid #DDD', backgroundColor: active ? 'white' : 'white', color: active ? theme.primary : '#757575', fontWeight: active ? 'bold' : 'normal', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: active ? `0 2px 4px rgba(98, 0, 238, 0.2)` : '0 1px 2px rgba(0,0,0,0.05)' }}>
+const ZonePill = ({ label, active, count, onClick }: any) => (
+  <button onClick={onClick} style={{ padding: '10px 18px', borderRadius: '16px 4px 16px 4px', border: active ? '1px solid #2A1440' : '1px solid #CFC3DE', backgroundColor: active ? '#2A1440' : 'white', color: active ? 'white' : '#2A1440', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>
     {label}
-    {(count !== undefined && count > 0) && <span style={{ background: active ? theme.primary : '#EEE', color: active ? 'white' : '#757575', fontSize: '10px', padding: '2px 6px', borderRadius: '4px' }}>{count}</span>}
+    {(count !== undefined && count > 0) && <span style={{ background: active ? 'white' : '#E0D3F0', color: '#2A1440', fontSize: '12px', fontWeight: '700', padding: '1px 7px', borderRadius: '6px' }}>{count}</span>}
   </button>
 );
 const StatusLegend = ({ color, label }: any) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-    <div style={{ width: 10, height: 10, borderRadius: '2px', backgroundColor: color }} />
-    <span style={{ fontSize: '12px', color: '#BDBDBD' }}>{label}</span>
+  <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+    <div style={{ width: 14, height: 14, borderRadius: '5px 1px 5px 1px', backgroundColor: color, border: '1px solid #8D7BA3' }} />
+    <span style={{ fontSize: '13px', fontWeight: '500', color: '#2A1440' }}>{label}</span>
   </div>
 );
-const ModernTableCard = ({ data, theme, isSelected, onClick }: any) => {
-  let statusColor = theme.status.free;
-  if (data.status === 'occupied') statusColor = theme.status.occupied;
-  if (data.status === 'billing') statusColor = theme.status.billing;
-  if (data.status === 'reserved') statusColor = theme.status.reserved;
+// Mesa em formato de folha: livre em branco, ocupada em roxo, pagando em verde.
+const TABLE_LOOK: Record<string, { bg: string; text: string; soft: string; border: string; label: string }> = {
+  free: { bg: '#FFFFFF', text: '#2A1440', soft: '#5F5170', border: '#CFC3DE', label: 'Livre' },
+  occupied: { bg: '#5B2A86', text: '#FFFFFF', soft: '#EBDFF7', border: '#5B2A86', label: 'Ocupada' },
+  billing: { bg: '#C9D8C3', text: '#2A1440', soft: '#2F4A2B', border: '#557550', label: 'Pagando' },
+  reserved: { bg: '#E0D3F0', text: '#2A1440', soft: '#4A3560', border: '#B79AD6', label: 'Reservada' },
+};
+const ModernTableCard = ({ data, isSelected, onClick }: any) => {
+  const look = TABLE_LOOK[data.status] || TABLE_LOOK.free;
   const isOccupied = data.status === 'occupied' || data.status === 'billing';
   return (
-    <div onClick={onClick} style={{ height: '130px', backgroundColor: 'white', borderRadius: data.shape === 'circle' ? '50%' : '8px', border: isSelected ? `2px solid ${theme.primary}` : '1px solid transparent', boxShadow: isSelected ? `0 0 0 4px rgba(98, 0, 238, 0.2)` : '0 2px 5px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>
-      {data.shape === 'square' && <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '6px', background: statusColor }} />}
-      {data.shape === 'circle' && <div style={{ position: 'absolute', inset: 0, border: `4px solid ${statusColor}`, borderRadius: '50%', opacity: 0.2 }} />}
-      <span style={{ fontSize: '24px', fontWeight: '800', color: theme.textMain }}>{data.id}</span>
-      {isOccupied ? (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', marginTop: '6px' }}>
-          <div style={{ fontSize: '11px', color: theme.textSecondary }}>{data.userName}</div>
-          <div style={{ fontSize: '12px', fontWeight: '700', color: statusColor }}>{data.currentBill}</div>
-        </div>
-      ) : (
-        <span style={{ fontSize: '12px', color: '#BDBDBD', marginTop: '4px' }}>Livre</span>
-      )}
-    </div>
+    <button type="button" onClick={onClick} style={{ height: '136px', boxSizing: 'border-box', padding: '14px 16px', textAlign: 'left', backgroundColor: look.bg, color: look.text, border: `1px solid ${look.border}`, borderRadius: '28px 4px 28px 4px', outline: isSelected ? '3px solid #2A1440' : 'none', outlineOffset: '3px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', cursor: 'pointer', overflow: 'hidden' }}>
+      <span style={{ fontFamily: "'Overlock', sans-serif", fontSize: '32px', fontWeight: 900, lineHeight: 1, paddingLeft: '2px' }}>{data.id}</span>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, width: '100%' }}>
+        <span style={{ fontSize: '13px', fontWeight: 500, color: look.soft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{isOccupied ? `${look.label}, ${data.userName}` : look.label}</span>
+        {isOccupied && <span style={{ fontSize: '17px', fontWeight: 700, whiteSpace: 'nowrap' }}>{data.currentBill}</span>}
+      </span>
+    </button>
   );
 };
 const StatCard = ({ icon, label, value }: any) => (

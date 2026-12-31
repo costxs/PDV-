@@ -5,12 +5,12 @@ import { API_URL } from '../config';
 
 const looksLikeEmail = (value: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
 
-const label: React.CSSProperties = { fontSize: '12px', fontWeight: 'bold', color: '#666' };
-const box: React.CSSProperties = { display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 };
-const icon: React.CSSProperties = { padding: '12px', background: '#F9FAFB', color: '#999' };
+const label: React.CSSProperties = { fontSize: '14px', fontWeight: 600, color: '#4A3560' };
+const box: React.CSSProperties = { display: 'flex', alignItems: 'center', border: '1px solid #8D7BA3', backgroundColor: 'white', borderRadius: '16px 4px 16px 4px', overflow: 'hidden', marginTop: 5 };
+const icon: React.CSSProperties = { padding: '12px 4px 12px 14px', color: '#5F5170' };
 const input: React.CSSProperties = { flex: 1, padding: '12px', border: 'none', outline: 'none' };
 const primary: React.CSSProperties = {
-  marginTop: '10px', padding: '15px', backgroundColor: '#6200EE', color: 'white', border: 'none',
+  marginTop: '10px', padding: '15px', backgroundColor: '#5B2A86', color: 'white', border: 'none',
   borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer',
 };
 
@@ -104,7 +104,7 @@ export default function ForgotPassword({ initialIdentifier, initialSlug, onDone,
             <div>
               <label style={label}>CÓDIGO DO RESTAURANTE (@)</label>
               <div style={box}>
-                <div style={{ ...icon, background: '#EEE', color: '#666', fontWeight: 'bold' }}>@</div>
+                <div style={{ ...icon, fontWeight: 'bold' }}>@</div>
                 <input required value={slug} onChange={e => setSlug(e.target.value)} placeholder="ex: cantinhosabores" style={input} />
               </div>
             </div>
@@ -140,7 +140,7 @@ export default function ForgotPassword({ initialIdentifier, initialSlug, onDone,
           </div>
           <button type="submit" disabled={loading} style={primary}>{loading ? 'Salvando...' : 'REDEFINIR SENHA'}</button>
           <button type="button" disabled={loading} onClick={() => requestCode()}
-            style={{ background: 'none', border: 'none', color: '#6200EE', cursor: 'pointer', fontSize: '13px' }}>
+            style={{ background: 'none', border: 'none', color: '#5B2A86', cursor: 'pointer', fontSize: '13px' }}>
             Não recebeu? Enviar outro código
           </button>
         </form>
@@ -148,7 +148,7 @@ export default function ForgotPassword({ initialIdentifier, initialSlug, onDone,
 
       <div style={{ marginTop: '15px', textAlign: 'center' }}>
         <button type="button" onClick={onCancel}
-          style={{ background: 'none', border: 'none', color: '#6200EE', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          style={{ background: 'none', border: 'none', color: '#5B2A86', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <ArrowLeft size={16} /> Voltar para o login
         </button>
       </div>

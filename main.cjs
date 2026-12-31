@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, protocol, net, session, shell } = require('
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+const brandLines = require('./brand-print.cjs');
 
 // Registrar esquema privilegido 'app' antes do app ready
 protocol.registerSchemesAsPrivileged([
@@ -52,8 +53,13 @@ const escapeHtml = (value) => String(value ?? '')
 const safePosData = (data) => {
     if (!Array.isArray(data)) throw new Error('Dados de impressão inválidos');
     return data
-        .filter((line) => line && line.type === 'text')
-        .map((line) => ({ type: 'text', value: escapeHtml(line.value), style: line.style }));
+        .map((line) => {
+            if (line?.type === 'text') return { type: 'text', value: escapeHtml(line.value), style: line.style };
+            // Logo: a tela só escolhe qual; a imagem é a que vem no programa.
+            if (line?.type === 'marca' && Object.hasOwn(brandLines, line.value)) return brandLines[line.value];
+            return null;
+        })
+        .filter(Boolean);
 };
 
 const safePaperSize = (paperSize) => (paperSize === '80mm' ? '80mm' : '58mm');

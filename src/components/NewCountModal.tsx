@@ -22,7 +22,7 @@ export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSale
     // Define a cor e o status
     const isMissing = difference < -0.01; // Margem de segurança para float
     const isSurplus = difference > 0.01;
-    const statusColor = isMissing ? (theme?.primary || '#6200EE') : '#00C853'; // Roxo se faltar, Verde se sobrar/igual
+    const statusColor = isMissing ? (theme?.primary || '#5B2A86') : '#00C853'; // Roxo se faltar, Verde se sobrar/igual
 
     // --- UTILS ---
     const money = (v: any) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v));
@@ -49,7 +49,7 @@ export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSale
             }}>
 
                 {/* CABEÇALHO */}
-                <div style={{ padding: '20px 25px', backgroundColor: theme?.primary || '#6200EE', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'white' }}>
+                <div style={{ padding: '20px 25px', backgroundColor: theme?.primary || '#5B2A86', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'white' }}>
                     <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <Calculator size={20} /> Fechamento de Caixa
                     </h3>
@@ -162,7 +162,7 @@ export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSale
                 {/* BOTÕES */}
                 <div style={{ padding: '15px 25px', backgroundColor: '#FFF', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                     <button onClick={onClose} style={{ padding: '12px 20px', border: '1px solid #DDD', borderRadius: '8px', background: 'white', cursor: 'pointer', fontWeight: 'bold', color: '#666' }}>Cancelar</button>
-                    <button onClick={handleSubmit} style={{ padding: '12px 25px', border: 'none', borderRadius: '8px', backgroundColor: theme?.primary || '#6200EE', color: 'white', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button onClick={handleSubmit} style={{ padding: '12px 25px', border: 'none', borderRadius: '8px', backgroundColor: theme?.primary || '#5B2A86', color: 'white', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <CheckCircle size={18} /> Fechar Caixa
                     </button>
                 </div>

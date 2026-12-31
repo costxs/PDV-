@@ -1,11 +1,15 @@
 import { Order, OrderItem } from '../types';
-import { useSettingsStore } from '../store/useSettingsStore';
+import { useSettingsStore, type PrintOptions } from '../store/useSettingsStore';
+import { printLogo, printSymbol } from './brandPaths';
+import { formatCnpj } from './cnpj';
+import { PRINT_FONT } from './printFont';
 
 // Cabeçalho e rodapé vêm de Configurações > Cabeçalho e Rodapé (vazio = não imprime a linha).
-const printTexts = () => {
-  const options = useSettingsStore.getState().printOptions;
-  return { header: (options?.restaurantName || '').trim(), footer: (options?.footerMessage || '').trim() };
-};
+const printTexts = (options: PrintOptions | undefined = useSettingsStore.getState().printOptions) => ({
+  header: (options?.restaurantName || '').trim(),
+  footer: (options?.footerMessage || '').trim(),
+  cnpj: options?.cnpj ? formatCnpj(options.cnpj) : '',
+});
 
 // Hora em que a mesa foi aberta (primeiro pedido lançado): só HH:MM.
 export const formatOpenedTime = (value: unknown) => {
@@ -224,127 +228,91 @@ export interface PosBillDataOptions {
   paperSize?: '58mm' | '80mm';
 }
 
-/**
- * Formats order bill / conference receipt for electron-pos-printer
- */
-export const generatePosBillDataHTML = (options: PosBillDataOptions): string => {
-  const {
-    tableNum,
-    items,
-    orderId = '1',
-    waiterName = 'Operador',
-    createdDate = new Date(),
-    peopleCount = 1,
-    tipPercent = 10,
-    tipAmount,
-    paperSize = '58mm'
-  } = options;
-
-  const is80 = paperSize === '80mm';
-  const { header, footer } = printTexts();
-  const fzSmall = is80 ? '12px' : '12px';
-  const fzNormal = is80 ? '13px' : '14px';
-  const fzTitle = is80 ? '18px' : '18px';
-  const fzHeader = is80 ? '15px' : '16px';
-
-  const sanitize = (str: string) => (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const formatMoney = (val: number) => Number(val || 0).toFixed(2).replace('.', ',');
-
-  const movDate = new Date(createdDate);
-  const impDate = new Date();
-
-  const movStr = `MOV:${movDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}`;
-  const impStr = `IMP:${impDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })} ${impDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}H`;
-
+/** Valores da conta, iguais nas duas bobinas. */
+const billTotals = ({ items, peopleCount = 1, tipPercent = 10, tipAmount }: PosBillDataOptions) => {
   const subtotal = items.reduce((acc, item) => acc + (Number(item.price) * Number(item.quantity)), 0);
+  const tip = typeof tipAmount === 'number' ? tipAmount : subtotal * (tipPercent / 100);
+  const total = subtotal + tip;
+  // "10%" só aparece quando a gorjeta é mesmo 10% do subtotal.
+  const tipLabel = Math.abs(tip - subtotal * 0.1) < 0.006 ? 'Gorjeta (10%)' : 'Gorjeta';
+  return { subtotal, tip, tipLabel, total, perPerson: total / Math.max(1, peopleCount) };
+};
 
-  let calculatedTip = 0;
-  if (typeof tipAmount === 'number') {
-    calculatedTip = tipAmount;
-  } else if (typeof tipPercent === 'number') {
-    calculatedTip = subtotal * (tipPercent / 100);
-  }
+const billMoney = (value: number) => Number(value || 0).toFixed(2).replace('.', ',');
+const printedAt = () => new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-  const total = subtotal + calculatedTip;
-  const totalPerPerson = total / Math.max(1, peopleCount);
+/**
+ * Conta da mesa com a identidade Sálvia (bobina de 80mm e prévia em Configurações).
+ * Só preto no branco e sem fundos: é o que a impressora térmica reproduz bem.
+ * `texts` troca o cabeçalho salvo pelo que está sendo digitado, para a prévia.
+ */
+export const generatePosBillDataHTML = (options: PosBillDataOptions, texts?: PrintOptions): string => {
+  const { tableNum, items, waiterName = 'Operador', createdDate = new Date(), peopleCount = 1, paperSize = '58mm' } = options;
+  const { header, footer, cnpj } = printTexts(texts);
+  const { subtotal, tip, tipLabel, total, perPerson } = billTotals(options);
+  const opened = formatOpenedTime(createdDate);
 
-  // WE ARE SWITCHING TO NATIVE HTML PRINTING FOR THE BILL!
-  // This completely bypasses electron-pos-printer and uses the native Chromium spooler which is robust.
-
-  const itemsHtml = items.map(item => {
-    const itemTotal = Number(item.price) * Number(item.quantity);
-    return `
-      <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: ${fzNormal};">
-        <span>${item.quantity}x ${sanitize(item.name || 'Item').toUpperCase()}</span>
-        <span>${formatMoney(itemTotal)}</span>
-      </div>
-    `;
-  }).join('');
+  const row = (left: string, right: string, cls = '') => `<div class="row ${cls}"><span>${left}</span><b>${right}</b></div>`;
+  const itemsHtml = items.map(item =>
+    row(`${escapeHtml(item.quantity)}x ${escapeHtml(item.name || 'Item')}`, billMoney(Number(item.price) * Number(item.quantity)))
+  ).join('');
 
   return `<!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <style>
+  @font-face { font-family: 'Overlock'; font-weight: 900; src: url(${PRINT_FONT}) format('woff2'); }
   @page { margin: 0; }
-  body { 
-    margin: 0; 
+  body {
+    margin: 0;
     padding: 10px 20px 10px 5px; /* Mais padding na direita, menos na esquerda para mover o conteúdo */
-    font-family: 'Courier New', Courier, monospace; 
-    font-weight: bold; /* Deixa tudo em negrito */
-    width: ${is80 ? '72mm' : '58mm'}; /* Reduz de 76 para 72mm na bobina de 80 para garantir margem de segurança na direita */
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    font-weight: 600;
+    color: #000;
+    width: ${paperSize === '80mm' ? '72mm' : '58mm'}; /* 72mm na bobina de 80 garante margem de segurança na direita */
     box-sizing: border-box;
   }
+  .center { text-align: center; }
+  .strong { font-weight: 800; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .row span { min-width: 0; overflow-wrap: anywhere; }
+  .row b { font-weight: 700; white-space: nowrap; }
+  .items .row { margin-bottom: 4px; }
+  .table { margin: 12px 0; padding: 7px 0; border-top: 2px solid #000; border-bottom: 2px solid #000; }
+  .table span { font: 900 32px/1 'Overlock', 'Segoe UI', Arial, sans-serif; }
+  .total { margin-top: 6px; font-weight: 800; font-size: 15px; }
+  .total b { font-size: 26px; line-height: 1.15; font-weight: 800; }
+  .dash { border-top: 1px dashed #000; margin: 10px 0; }
 </style>
 </head>
 <body>
   <!-- Espaçador inicial essencial para impressoras térmicas (evita que a guilhotina ou a margem cega corte o cabeçalho) -->
   <div style="height: 40px; width: 100%;"></div>
-  
-  <div style="text-align: center; font-weight: bold; font-size: ${fzTitle}; margin: 5px 0;">MESA: ${tableNum}</div>
-  <div style="text-align: center; font-size: ${fzSmall}; margin-bottom: 2px;">USUARIO: ${sanitize(waiterName)}</div>
-  <div style="text-align: center; font-size: ${fzSmall}; margin-bottom: 2px;">${movStr} ${impStr}</div>
-  ${header ? `<div style="text-align: center; font-weight: bold; font-size: ${fzNormal}; margin-bottom: 8px;">${escapeHtml(sanitize(header).toUpperCase())}</div>` : ''}
-  
-  <div style="text-align: center; font-weight: bold; font-size: ${fzNormal};">* * * C O N F E R E N C I A * * *</div>
-  <div style="text-align: center; font-size: ${fzSmall}; margin-bottom: 6px;">* * NAO E DOCUMENTO FISCAL * *</div>
-  
-  <hr style="border-top: 1px dashed #000; margin: 8px 0;" />
-  <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: ${fzNormal};">
-    <span>QTD DESC</span>
-    <span>VALOR</span>
-  </div>
-  ${itemsHtml}
-  
-  <hr style="border-top: 1px dashed #000; margin: 8px 0;" />
-  <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: ${fzNormal};">
-    <span>SUBTOTAL:</span>
-    <span>${formatMoney(subtotal)}</span>
-  </div>
-  ${calculatedTip > 0 ? `
-  <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: ${fzNormal};">
-    <span>10% GARCOM:</span>
-    <span>${formatMoney(calculatedTip)}</span>
-  </div>
-  ` : ''}
-  ${peopleCount > 1 ? `
-  <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: ${fzNormal};">
-    <span>PESSOAS:</span>
-    <span>${peopleCount}</span>
-  </div>
-  <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: ${fzNormal};">
-    <span>TOTAL / PESSOA:</span>
-    <span>${formatMoney(totalPerPerson)}</span>
-  </div>
-  ` : ''}
-  
-  <hr style="border-top: 1px dashed #000; margin: 8px 0;" />
-  <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: ${fzTitle};">
-    <span>TOTAL:</span>
-    <span>${formatMoney(total)}</span>
-  </div>
-  ${footer ? `<hr style="border-top: 1px dashed #000; margin: 8px 0;" />
-  <div style="text-align: center; font-size: ${fzNormal}; margin-bottom: 10px;">${escapeHtml(sanitize(footer).toUpperCase())}</div>` : ''}
+
+  <div class="center">${printSymbol(60)}</div>
+  ${header ? `<div class="center strong" style="font-size: 16px; margin-top: 6px; text-transform: uppercase;">${escapeHtml(header)}</div>` : ''}
+  ${cnpj ? `<div class="center">CNPJ ${escapeHtml(cnpj)}</div>` : ''}
+  <div class="center">Conferência de mesa</div>
+
+  <div class="row table"><span>Mesa ${escapeHtml(tableNum)}</span>${opened ? `<b>Aberta ${opened}</b>` : ''}</div>
+
+  <div class="items">${itemsHtml}</div>
+
+  <div class="dash"></div>
+  ${row('Subtotal', billMoney(subtotal))}
+  ${tip > 0 ? row(tipLabel, billMoney(tip)) : ''}
+  ${row('TOTAL', `R$ ${billMoney(total)}`, 'total')}
+  ${peopleCount > 1 ? row(`Por pessoa (${escapeHtml(peopleCount)})`, billMoney(perPerson)) : ''}
+
+  <div class="dash"></div>
+  <div class="center">Garçom: ${escapeHtml(waiterName)}</div>
+  <div class="center">Impressa em ${printedAt()}</div>
+  <div class="center strong">Não é documento fiscal</div>
+  ${footer ? `<div class="center" style="margin-top: 10px;">${escapeHtml(footer)}</div>` : ''}
+  <div class="center" style="margin-top: 12px;">${printLogo(30)}</div>
 </body>
 </html>`;
 };
@@ -353,123 +321,56 @@ export const generatePosBillDataHTML = (options: PosBillDataOptions): string => 
  * Formats order bill / conference receipt for electron-pos-printer (Array format for 58mm)
  */
 export const generatePosBillData = (options: PosBillDataOptions): any[] => {
-  const {
-    tableNum,
-    items,
-    orderId = '1',
-    waiterName = 'Operador',
-    createdDate = new Date(),
-    peopleCount = 1,
-    tipPercent = 10,
-    tipAmount,
-    paperSize = '58mm'
-  } = options;
+  const { tableNum, items, waiterName = 'Operador', createdDate = new Date(), peopleCount = 1, paperSize = '58mm' } = options;
 
   const is80 = paperSize === '80mm';
-  const { header, footer } = printTexts();
+  const { header, footer, cnpj } = printTexts();
+  const { subtotal, tip, tipLabel, total, perPerson } = billTotals(options);
+  const opened = formatOpenedTime(createdDate);
   const fzSmall = is80 ? '24px' : '12px';
   const fzNormal = is80 ? '26px' : '14px';
-  const fzTitle = is80 ? '34px' : '18px';
-  
   const WIDTH = is80 ? 48 : 32;
-  const SEPARATOR = '-'.repeat(WIDTH);
+  const SANS = "'Segoe UI', Arial, sans-serif";
 
-  const formatLineStr = (left: string, right: string) => {
-      const padding = Math.max(1, WIDTH - left.length - right.length);
-      return left + ' '.repeat(padding) + right;
-  };
+  const data: any[] = [];
+  const centered = (value: string, fontSize: string, fontWeight = '600', margin = '1px 0') =>
+    data.push({ type: 'text', value, style: { textAlign: 'center', fontFamily: SANS, fontSize, fontWeight, margin } });
+  const line = () =>
+    data.push({ type: 'text', value: '-'.repeat(WIDTH), style: { textAlign: 'center', fontFamily: 'monospace', fontWeight: 'bold' } });
+  // Colunas alinhadas por espaços: precisa de letra de largura fixa.
+  const columns = (left: string, right: string, fontSize = fzNormal) =>
+    data.push({ type: 'text', value: formatLine(left, right, WIDTH), style: { fontFamily: "'Courier New', Courier, monospace", fontSize, fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' } });
 
-  const sanitize = (str: string) => (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const formatMoney = (val: number) => Number(val || 0).toFixed(2).replace('.', ',');
+  line(); // Espaço inicial
+  data.push({ type: 'marca', value: 'simbolo' }); // Desenhado pelo Electron (brand-print.cjs)
+  if (header) centered(header.toUpperCase(), fzNormal, '800');
+  if (cnpj) centered(`CNPJ ${cnpj}`, fzSmall);
+  centered('Conferência de mesa', fzSmall);
 
-  const movDate = new Date(createdDate);
-  const impDate = new Date();
+  data.push({ type: 'text', value: `Mesa ${tableNum}`, style: { textAlign: 'center', fontFamily: SANS, fontWeight: '900', fontSize: is80 ? '44px' : '26px', lineHeight: '1.1', padding: '5px 0', margin: '6px 0', borderTop: '2px solid #000', borderBottom: '2px solid #000' } });
+  if (opened) centered(`Aberta às ${opened}`, fzSmall);
+  line();
 
-  const movStr = `MOV:${movDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}`;
-  const impStr = `IMP:${impDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })} ${impDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}H`;
-
-  const subtotal = items.reduce((acc, item) => acc + (Number(item.price) * Number(item.quantity)), 0);
-
-  let calculatedTip = 0;
-  if (typeof tipAmount === 'number') {
-    calculatedTip = tipAmount;
-  } else if (typeof tipPercent === 'number') {
-    calculatedTip = subtotal * (tipPercent / 100);
-  }
-
-  const total = subtotal + calculatedTip;
-  const totalPerPerson = total / Math.max(1, peopleCount);
-
-  const dataToPrint: any[] = [];
-  
-  const addLine = () => {
-    dataToPrint.push({ type: 'text', value: SEPARATOR, style: { textAlign: 'center', fontFamily: 'monospace', fontWeight: 'bold' } });
-  };
-
-  // ESPAÇO INICIAL
-  addLine();
-
-  // TARJA MESA
-  dataToPrint.push({ type: 'text', value: `MESA: ${tableNum}`, style: { backgroundColor: '#000', color: '#fff', WebkitPrintColorAdjust: 'exact', textAlign: 'center', fontWeight: 'bold', fontSize: fzTitle, padding: '6px 0', margin: '5px 0' } });
-
-  // INFORMAÇÕES
-  dataToPrint.push({ type: 'text', value: `USUARIO: ${sanitize(waiterName)}`, style: { textAlign: 'center', fontSize: fzSmall, margin: '2px 0' } });
-  dataToPrint.push({ type: 'text', value: `${movStr} ${impStr}`, style: { textAlign: 'center', fontSize: fzSmall, margin: '2px 0' } });
-  if (header) dataToPrint.push({ type: 'text', value: sanitize(header).toUpperCase(), style: { textAlign: 'center', fontWeight: 'bold', fontSize: fzNormal, margin: '2px 0' } });
-
-  // AVISOS CENTRAIS
-  dataToPrint.push({ type: 'text', value: '* * * C O N F E R E N C I A * * *', style: { textAlign: 'center', fontWeight: 'bold', fontSize: fzNormal, margin: '2px 0' } });
-  dataToPrint.push({ type: 'text', value: '* * NAO E DOCUMENTO FISCAL * *', style: { textAlign: 'center', fontSize: fzSmall, marginBottom: '6px' } });
-  
-  addLine();
-
-  // CABEÇALHO ITENS
-  dataToPrint.push({ type: 'text', value: formatLineStr('QTD DESC', 'VALOR'), style: { fontFamily: "'Courier New', Courier, monospace", fontSize: fzNormal, fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' } });
-  
-  // ITEMS
   items.forEach(item => {
-      const qtyStr = Number(item.quantity).toString();
-      const name = sanitize(item.name || 'Item').toUpperCase();
-      const itemTotal = Number(item.price) * Number(item.quantity);
-      
-      let leftPart = `${qtyStr}x ${name}`;
-      const rightPart = formatMoney(itemTotal);
-      
-      if (leftPart.length + rightPart.length >= WIDTH) {
-          const maxNameLen = WIDTH - qtyStr.length - rightPart.length - 4;
-          leftPart = `${qtyStr}x ${name.substring(0, maxNameLen)}..`;
-      }
-      
-      dataToPrint.push({ type: 'text', value: formatLineStr(leftPart, rightPart), style: { fontFamily: "'Courier New', Courier, monospace", fontSize: fzNormal, fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' } });
+    const right = billMoney(Number(item.price) * Number(item.quantity));
+    let left = `${Number(item.quantity)}x ${item.name || 'Item'}`;
+    if (left.length + right.length >= WIDTH) left = `${left.substring(0, WIDTH - right.length - 3)}..`;
+    columns(left, right);
   });
 
-  addLine();
+  line();
+  columns('Subtotal', billMoney(subtotal));
+  if (tip > 0) columns(tipLabel, billMoney(tip));
+  data.push({ type: 'text', value: `TOTAL R$ ${billMoney(total)}`, style: { textAlign: 'center', fontFamily: SANS, fontSize: is80 ? '40px' : '22px', fontWeight: '900', margin: '4px 0' } });
+  if (peopleCount > 1) columns(`Por pessoa (${peopleCount})`, billMoney(perPerson));
+  line();
 
-  // SUBTOTAL
-  dataToPrint.push({ type: 'text', value: formatLineStr('SUBTOTAL:', formatMoney(subtotal)), style: { fontFamily: "'Courier New', Courier, monospace", fontSize: fzNormal, fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' } });
-  
-  // TAXA DE SERVIÇO 10%
-  if (calculatedTip > 0) {
-      dataToPrint.push({ type: 'text', value: formatLineStr('10% GARCOM:', formatMoney(calculatedTip)), style: { fontFamily: "'Courier New', Courier, monospace", fontSize: fzNormal, fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' } });
-  }
-
-  // PESSOAS
-  if (peopleCount > 1) {
-      dataToPrint.push({ type: 'text', value: formatLineStr('PESSOAS:', peopleCount.toString()), style: { fontFamily: "'Courier New', Courier, monospace", fontSize: fzNormal, fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' } });
-      dataToPrint.push({ type: 'text', value: formatLineStr('TOTAL / PESSOA:', formatMoney(totalPerPerson)), style: { fontFamily: "'Courier New', Courier, monospace", fontSize: fzNormal, fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' } });
-  }
-
-  addLine();
-  
-  // TOTAL
-  dataToPrint.push({ type: 'text', value: formatLineStr('TOTAL:', formatMoney(total)), style: { fontFamily: "'Courier New', Courier, monospace", fontSize: fzTitle, fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' } });
-
-  if (footer) {
-    addLine();
-    dataToPrint.push({ type: 'text', value: sanitize(footer).toUpperCase(), style: { textAlign: 'center', fontSize: fzNormal, margin: '4px 0 10px 0' } });
-  }
-
-  return dataToPrint;
+  centered(`Garçom: ${waiterName}`, fzSmall);
+  centered(`Impressa em ${printedAt()}`, fzSmall);
+  centered('Não é documento fiscal', fzSmall, '800');
+  if (footer) centered(footer, fzNormal, '600', '6px 0 0');
+  data.push({ type: 'marca', value: 'logo' });
+  return data;
 };
 
 /**
@@ -515,7 +416,8 @@ export const generateReceiptText = (
   const orderId = String(order.id).slice(-4);
 
   let lines = [
-    centerText(`=== ${(printTexts().header || 'SAVORA').toUpperCase()} ===`, WIDTH),
+    centerText(`=== ${(printTexts().header || 'SALVIA').toUpperCase()} ===`, WIDTH),
+    ...(printTexts().cnpj ? [centerText(`CNPJ ${printTexts().cnpj}`, WIDTH)] : []),
     ' ',
     `Mesa: ${order.table_number} `,
     `Data: ${date} `,
@@ -666,68 +568,13 @@ export const generateCashierReportHTML = (cashier: any, system: any, paperSize: 
 </html>`;
 };
 
-export const generateCashierReportData = (cashier: any, system: any, paperSize: '58mm' | '80mm' = '58mm'): any[] => {
-  const sanitize = (str: string) => (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const dateStr = (d: string) => d ? new Date(d).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '-';
-  const safeMoney = (val: number) => 'R$ ' + Number(val || 0).toFixed(2).replace('.', ',');
-
-  const fzSmall = '10px';
-  const fzNormal = '11px';
-  const fzTitle = '13px';
-
-  const flexRowHtml = (label: string, value: string, bold = false) => {
-    const fw = bold ? '900' : '900';
-    const fz = bold ? fzTitle : fzNormal;
-    return `<div style="display: flex; justify-content: space-between; font-size: ${fz}; font-family: 'Courier New', Courier, monospace; width: 100%; margin: 0 auto; font-weight: ${fw}; box-sizing: border-box; line-height: 1.3;">
-        <div style="flex: 1; text-align: left; padding-right: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${label}</div>
-        <div>${value}</div>
-    </div>`;
-  };
-
-  const fullHtml = `
-<div style="width: 90%; font-family: 'Courier New', Courier, monospace; color: #000; box-sizing: border-box; display: block; font-weight: 900; margin: 0 auto;">
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-  <div style="text-align: center; font-weight: 900; font-size: ${fzTitle};">${sanitize('RELATORIO DE FECHAMENTO')}</div>
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-  
-  <div style="text-align: center; font-size: ${fzSmall};">Operador: ${sanitize(cashier.operator).substring(0, 20)}</div>
-  <div style="text-align: center; font-size: ${fzSmall};">Abertura: ${dateStr(cashier.openedAt)}</div>
-  ${cashier.closedAt ? `<div style="text-align: center; font-size: ${fzSmall};">Fechamento: ${dateStr(cashier.closedAt)}</div>` : ''}
-
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-  <div style="text-align: center; font-weight: 900; font-size: ${fzNormal};">${sanitize('DADOS DO SISTEMA')}</div>
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-
-  ${flexRowHtml('Fundo Inicial:', safeMoney(cashier.initialVal))}
-  ${flexRowHtml('Total Vendas:', safeMoney(system.totalSales))}
-  ${flexRowHtml('Total Gorjetas:', safeMoney(system.totalTips))}
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-  ${flexRowHtml('Dinheiro:', safeMoney(system.expectedCash))}
-  ${flexRowHtml('Pix:', safeMoney(system.expectedPix))}
-  ${flexRowHtml('Cartao:', safeMoney(system.expectedCard))}
-
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-  <div style="text-align: center; font-weight: 900; font-size: ${fzNormal};">${sanitize('DADOS INFORMADOS')}</div>
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-  ${flexRowHtml('Dinheiro:', safeMoney(cashier.finalCash || 0))}
-  ${flexRowHtml('Pix:', safeMoney(cashier.finalPix || 0))}
-  ${flexRowHtml('Cartao:', safeMoney(cashier.finalCard || 0))}
-
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-  <div style="text-align: center; font-weight: 900; font-size: ${fzNormal};">${sanitize('DIFERENCA (QUEBRA)')}</div>
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-  ${flexRowHtml('Dinheiro:', safeMoney((cashier.finalCash || 0) - system.expectedCash))}
-  ${flexRowHtml('Pix:', safeMoney((cashier.finalPix || 0) - system.expectedPix))}
-  ${flexRowHtml('Cartao:', safeMoney((cashier.finalCard || 0) - system.expectedCard))}
-
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-  ${flexRowHtml('Total Esperado:', safeMoney(system.expectedCash + system.expectedPix + system.expectedCard), true)}
-  ${flexRowHtml('Total Contado:', safeMoney((cashier.finalCash || 0) + (cashier.finalPix || 0) + (cashier.finalCard || 0)), true)}
-</div>
-`.trim();
-
-  return [{ type: 'text', value: fullHtml, style: { width: '100%' } }];
-};
+/** Bobina de 58mm: uma linha de texto por vez, porque o Electron não aceita HTML vindo da tela. */
+export const generateCashierReportData = (cashier: any, system: any, paperSize: '58mm' | '80mm' = '58mm'): any[] =>
+  generateCashierReportText(cashier, system, paperSize).split('\n').map((value) => ({
+    type: 'text',
+    value,
+    style: { fontFamily: "'Courier New', Courier, monospace", fontSize: paperSize === '80mm' ? '26px' : '14px', fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' },
+  }));
 
 /**
  * Formats a Cashier Closing Report for thermal printer

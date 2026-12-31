@@ -50,7 +50,7 @@ function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-violet-600">
+      <div className="min-h-screen flex items-center justify-center bg-[#5B2A86]">
         <div className="w-8 h-8 border-4 border-white border-t-transparent rounded-full animate-spin" />
       </div>
     );

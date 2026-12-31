@@ -80,7 +80,7 @@ export const KitchenMonitor = ({ onOpenSettings }: KitchenMonitorProps) => {
     };
 
     return (
-        <div style={{ padding: '20px', height: 'calc(100vh - 70px)', backgroundColor: '#F0F2F5', overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ padding: '20px', height: 'calc(100vh - 70px)', backgroundColor: '#F4F1F9', overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
             {/* Header Simples */}
             <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#333' }}>Monitor da Cozinha</h1>

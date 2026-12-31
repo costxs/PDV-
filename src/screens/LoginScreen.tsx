@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Store, User, Lock, ArrowRight, Mail, UtensilsCrossed } from 'lucide-react';
+import { Store, User, Lock, ArrowRight, Mail } from 'lucide-react';
 import { useAlertStore } from '../store/useAlertStore';
 
 import { API_URL } from '../config';
@@ -119,27 +119,20 @@ export default function LoginScreen({ onLoginSuccess }: any) {
       : invite;
 
   return (
-    <div style={{ height: '100vh', display: 'flex', fontFamily: "'Segoe UI', system-ui, sans-serif", backgroundColor: '#FFF8F0' }}>
+    <div style={{ height: '100vh', display: 'flex', fontFamily: 'Figtree, sans-serif', backgroundColor: '#F4F1F9' }}>
       <style>{SCENE_CSS}</style>
       <RestaurantScene />
 
       <main style={{
         flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '32px 24px',
-        background: 'radial-gradient(circle at 85% 10%, #FFE6C7 0%, transparent 45%), radial-gradient(circle at 10% 95%, #F3E5FF 0%, transparent 40%), #FFF8F0',
       }}>
-      <div style={{ width: '100%', maxWidth: '420px', backgroundColor: 'white', padding: '36px 40px', borderRadius: '18px', boxShadow: '0 20px 50px rgba(94, 52, 22, 0.14)', border: '1px solid #F3E4D3' }}>
+      <div style={{ width: '100%', maxWidth: '400px' }}>
 
-        <div style={{ textAlign: 'center', marginBottom: '26px' }}>
-          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Savora" style={{ width: 72, height: 72, objectFit: 'contain', display: 'block', margin: '0 auto 10px' }} />
-          <h2 style={{ margin: 0, color: '#3B1D0E', fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 26 }}>
-            {isRegistering ? 'Bem-vindo ao Savora' : `${greeting}!`}
+        <div style={{ marginBottom: '26px' }}>
+          <h2 style={{ margin: 0, color: '#5B2A86', fontSize: 40, lineHeight: 1.05 }}>
+            {isRegistering ? 'Bem-vindo ao Sálvia' : `${greeting}!`}
           </h2>
-          <p style={{ margin: '6px 0 0 0', color: '#8A6A55', fontSize: '14px' }}>{subtitle}</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '16px auto 0', maxWidth: 220, color: '#D9A066' }}>
-            <span style={{ flex: 1, height: 1, background: '#EBD5BD' }} />
-            <UtensilsCrossed size={16} />
-            <span style={{ flex: 1, height: 1, background: '#EBD5BD' }} />
-          </div>
+          <p style={{ margin: '8px 0 0 0', color: '#4A3560', fontSize: '16px' }}>{subtitle}</p>
         </div>
 
         {isForgot ? (
@@ -165,28 +158,28 @@ export default function LoginScreen({ onLoginSuccess }: any) {
             <>
               {/* Campo Nome do Restaurante */}
               <div>
-                <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>NOME DO RESTAURANTE</label>
-                <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
-                  <div style={{ padding: '12px', background: '#F9FAFB', color: '#999' }}><Store size={18} /></div>
+                <label style={{ fontSize: '14px', fontWeight: 600, color: '#4A3560' }}>Nome do restaurante</label>
+                <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #8D7BA3', borderRadius: '16px 4px 16px 4px', overflow: 'hidden', backgroundColor: 'white', marginTop: 5 }}>
+                  <div style={{ padding: '12px 4px 12px 14px', color: '#5F5170' }}><Store size={18} /></div>
                   <input
                     required
                     value={restaurantName} onChange={e => setRestaurantName(e.target.value)}
                     placeholder="Ex: Cantinho dos Sabores"
-                    style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+                    style={{ flex: 1, minWidth: 0, padding: '14px 12px', border: 'none', outline: 'none', fontSize: '16px', background: 'transparent' }}
                   />
                 </div>
               </div>
 
               {/* Campo Nome do Dono */}
               <div>
-                <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>SEU NOME (ADMIN)</label>
-                <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
-                  <div style={{ padding: '12px', background: '#F9FAFB', color: '#999' }}><User size={18} /></div>
+                <label style={{ fontSize: '14px', fontWeight: 600, color: '#4A3560' }}>Seu nome (admin)</label>
+                <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #8D7BA3', borderRadius: '16px 4px 16px 4px', overflow: 'hidden', backgroundColor: 'white', marginTop: 5 }}>
+                  <div style={{ padding: '12px 4px 12px 14px', color: '#5F5170' }}><User size={18} /></div>
                   <input
                     required
                     value={ownerName} onChange={e => setOwnerName(e.target.value)}
                     placeholder="Ex: João da Silva"
-                    style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+                    style={{ flex: 1, minWidth: 0, padding: '14px 12px', border: 'none', outline: 'none', fontSize: '16px', background: 'transparent' }}
                   />
                 </div>
               </div>
@@ -195,44 +188,44 @@ export default function LoginScreen({ onLoginSuccess }: any) {
 
           {/* Campo do @ do Restaurante */}
           {!loginByEmail && <div>
-            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>CÓDIGO DO RESTAURANTE (@)</label>
-            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
-              <div style={{ padding: '12px', background: '#EEE', color: '#666', fontWeight: 'bold' }}>@</div>
+            <label style={{ fontSize: '14px', fontWeight: 600, color: '#4A3560' }}>Código do restaurante (@)</label>
+            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #8D7BA3', borderRadius: '16px 4px 16px 4px', overflow: 'hidden', backgroundColor: 'white', marginTop: 5 }}>
+              <div style={{ padding: '12px 4px 12px 14px', color: '#5F5170', fontWeight: 'bold' }}>@</div>
               <input
                 required
                 value={restaurantSlug} onChange={e => setRestaurantSlug(e.target.value)}
                 placeholder="ex: cantinhosabores"
-                style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+                style={{ flex: 1, minWidth: 0, padding: '14px 12px', border: 'none', outline: 'none', fontSize: '16px', background: 'transparent' }}
               />
             </div>
           </div>}
 
           {/* Campo Usuário */}
           <div>
-            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>{isRegistering ? 'USUÁRIO DE ACESSO' : 'EMAIL OU USUÁRIO'}</label>
-            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
-              <div style={{ padding: '12px', background: '#F9FAFB', color: '#999' }}><User size={18} /></div>
+            <label style={{ fontSize: '14px', fontWeight: 600, color: '#4A3560' }}>{isRegistering ? 'Usuário de acesso' : 'Email ou usuário'}</label>
+            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #8D7BA3', borderRadius: '16px 4px 16px 4px', overflow: 'hidden', backgroundColor: 'white', marginTop: 5 }}>
+              <div style={{ padding: '12px 4px 12px 14px', color: '#5F5170' }}><User size={18} /></div>
               <input
                 required
                 value={username} onChange={e => setUsername(e.target.value)}
                 placeholder={isRegistering ? 'ex: joao' : 'seu@email.com ou usuário'}
                 autoComplete="username"
-                style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+                style={{ flex: 1, minWidth: 0, padding: '14px 12px', border: 'none', outline: 'none', fontSize: '16px', background: 'transparent' }}
               />
             </div>
           </div>
 
           {isRegistering && (
             <div>
-              <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>EMAIL</label>
-              <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
-                <div style={{ padding: '12px', background: '#F9FAFB', color: '#999' }}><Mail size={18} /></div>
+              <label style={{ fontSize: '14px', fontWeight: 600, color: '#4A3560' }}>Email</label>
+              <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #8D7BA3', borderRadius: '16px 4px 16px 4px', overflow: 'hidden', backgroundColor: 'white', marginTop: 5 }}>
+                <div style={{ padding: '12px 4px 12px 14px', color: '#5F5170' }}><Mail size={18} /></div>
                 <input
                   required type="email" maxLength={254}
                   value={email} onChange={e => setEmail(e.target.value)}
                   placeholder="seu@email.com"
                   autoComplete="email"
-                  style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+                  style={{ flex: 1, minWidth: 0, padding: '14px 12px', border: 'none', outline: 'none', fontSize: '16px', background: 'transparent' }}
                 />
               </div>
               <span style={{ fontSize: '11px', color: '#999' }}>Você poderá entrar só com este email e a senha.</span>
@@ -241,14 +234,14 @@ export default function LoginScreen({ onLoginSuccess }: any) {
 
           {/* Campo Senha */}
           <div>
-            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666' }}>SENHA</label>
-            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #CCC', borderRadius: '6px', overflow: 'hidden', marginTop: 5 }}>
-              <div style={{ padding: '12px', background: '#F9FAFB', color: '#999' }}><Lock size={18} /></div>
+            <label style={{ fontSize: '14px', fontWeight: 600, color: '#4A3560' }}>Senha</label>
+            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #8D7BA3', borderRadius: '16px 4px 16px 4px', overflow: 'hidden', backgroundColor: 'white', marginTop: 5 }}>
+              <div style={{ padding: '12px 4px 12px 14px', color: '#5F5170' }}><Lock size={18} /></div>
               <input
                 required type="password" minLength={isRegistering ? 8 : undefined} maxLength={72}
                 value={password} onChange={e => setPassword(e.target.value)}
                 placeholder="••••••••"
-                style={{ flex: 1, padding: '12px', border: 'none', outline: 'none' }}
+                style={{ flex: 1, minWidth: 0, padding: '14px 12px', border: 'none', outline: 'none', fontSize: '16px', background: 'transparent' }}
               />
             </div>
           </div>
@@ -256,12 +249,12 @@ export default function LoginScreen({ onLoginSuccess }: any) {
           <button
             type="submit" disabled={loading}
             style={{
-              marginTop: '10px', padding: '15px', backgroundColor: '#6200EE', color: 'white',
-              border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer',
+              marginTop: '10px', padding: '15px', backgroundColor: '#5B2A86', color: 'white',
+              border: 'none', borderRadius: '20px 4px 20px 4px', fontWeight: 'bold', fontSize: '17px', cursor: 'pointer',
               display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px'
             }}
           >
-            {loading ? 'Aguarde...' : isRegistering ? <>CADASTRAR RESTAURANTE <ArrowRight size={18} /></> : <>ENTRAR <ArrowRight size={18} /></>}
+            {loading ? 'Aguarde...' : isRegistering ? <>Cadastrar restaurante <ArrowRight size={18} /></> : <>Entrar <ArrowRight size={18} /></>}
           </button>
         </form>
 
@@ -270,7 +263,7 @@ export default function LoginScreen({ onLoginSuccess }: any) {
             <button
               type="button"
               onClick={() => { setIsForgot(true); setError(''); }}
-              style={{ background: 'none', border: 'none', color: '#666', cursor: 'pointer', fontSize: '13px', textDecoration: 'underline' }}
+              style={{ background: 'none', border: 'none', color: '#4A3560', cursor: 'pointer', fontSize: '15px', textDecoration: 'underline' }}
             >
               Esqueci minha senha
             </button>
@@ -284,7 +277,7 @@ export default function LoginScreen({ onLoginSuccess }: any) {
               setIsRegistering(!isRegistering);
               setError('');
             }}
-            style={{ background: 'none', border: 'none', color: '#6200EE', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px', textDecoration: 'underline' }}
+            style={{ background: 'none', border: 'none', color: '#5B2A86', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px', textDecoration: 'underline' }}
           >
             {isRegistering ? 'Já tem uma conta? Faça Login' : 'Novo por aqui? Cadastre seu Restaurante'}
           </button>

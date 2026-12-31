@@ -79,7 +79,7 @@ function DockItem({
             onFocus={() => isHovered.set(1)}
             onBlur={() => isHovered.set(0)}
             onClick={onClick}
-            className={`relative inline-flex items-center justify-center rounded-3xl transition-colors ${isActive ? 'bg-violet-100 text-violet-700' : 'bg-transparent text-gray-500 hover:text-violet-600'
+            className={`relative inline-flex items-center justify-center rounded-[18px_4px_18px_4px] transition-colors ${isActive ? 'bg-[#E0D3F0] text-[#5B2A86]' : 'bg-transparent text-gray-500 hover:text-[#5B2A86]'
                 } ${className}`}
             tabIndex={0}
             role="button"

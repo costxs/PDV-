@@ -98,10 +98,10 @@ export const UsersManagerView = () => {
     const missingEmail = users.filter(u => !u.email).length;
 
     return (
-        <div style={{ display: 'flex', height: 'calc(100vh - 60px)', backgroundColor: '#F0F2F5', fontFamily: 'Arial, sans-serif' }}>
+        <div style={{ display: 'flex', height: 'calc(100vh - 60px)', backgroundColor: '#F4F1F9', fontFamily: 'Arial, sans-serif' }}>
 
             <div style={{ width: '350px', backgroundColor: 'white', padding: '30px', borderRight: '1px solid #DDD', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ marginBottom: '30px', display: 'flex', alignItems: 'center', gap: '10px', color: '#6200EE' }}>
+                <div style={{ marginBottom: '30px', display: 'flex', alignItems: 'center', gap: '10px', color: '#5B2A86' }}>
                     <div style={{ padding: 10, background: '#ECE0FD', borderRadius: 8 }}><UserPlus size={24} /></div>
                     <h2 style={{ margin: 0, fontSize: '20px' }}>Novo Funcionário</h2>
                 </div>
@@ -168,7 +168,7 @@ export const UsersManagerView = () => {
                     <button
                         onClick={handleSave} disabled={loading}
                         style={{
-                            marginTop: '20px', padding: '15px', backgroundColor: '#6200EE', color: 'white',
+                            marginTop: '20px', padding: '15px', backgroundColor: '#5B2A86', color: 'white',
                             border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: 'pointer',
                             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px',
                             opacity: loading ? 0.7 : 1
@@ -217,7 +217,7 @@ export const UsersManagerView = () => {
                                                     placeholder="email@exemplo.com"
                                                     style={{ flex: 1, minWidth: 160, padding: '6px 8px', border: '1px solid #CCC', borderRadius: 4, outline: 'none' }}
                                                 />
-                                                <button onClick={() => saveEmail(user.id)} style={{ padding: '6px 10px', background: '#6200EE', color: 'white', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' }}>Salvar</button>
+                                                <button onClick={() => saveEmail(user.id)} style={{ padding: '6px 10px', background: '#5B2A86', color: 'white', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 'bold' }}>Salvar</button>
                                                 <button onClick={() => setEditingId(null)} style={{ padding: '6px 10px', background: 'none', border: '1px solid #CCC', borderRadius: 4, cursor: 'pointer' }}>Cancelar</button>
                                             </div>
                                         ) : (
@@ -225,7 +225,7 @@ export const UsersManagerView = () => {
                                                 {user.email || <span style={{ color: '#C62828', fontSize: '12px' }}>sem email</span>}
                                                 <button
                                                     onClick={() => { setEditingId(user.id); setEditingEmail(user.email || ''); }}
-                                                    style={{ background: 'none', border: 'none', color: '#6200EE', cursor: 'pointer', fontSize: '12px', textDecoration: 'underline', padding: 0 }}
+                                                    style={{ background: 'none', border: 'none', color: '#5B2A86', cursor: 'pointer', fontSize: '12px', textDecoration: 'underline', padding: 0 }}
                                                 >
                                                     {user.email ? 'Alterar' : 'Adicionar email'}
                                                 </button>

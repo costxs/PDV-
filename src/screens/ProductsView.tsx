@@ -10,7 +10,7 @@ export const ProductsView = () => {
     const [activeTab, setActiveTab] = useState<'products' | 'categories'>('products');
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 70px)', backgroundColor: '#F0F2F5', fontFamily: 'Arial, sans-serif' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 70px)', backgroundColor: '#F4F1F9', fontFamily: 'Figtree, sans-serif' }}>
             {/* Header Tabs */}
             <div style={{ backgroundColor: 'white', padding: '0 20px', borderBottom: '1px solid #DDD', display: 'flex', gap: '20px' }}>
                 <TabButton label="Produtos" active={activeTab === 'products'} onClick={() => setActiveTab('products')} />
@@ -32,8 +32,8 @@ const TabButton = ({ label, active, onClick }: any) => (
             padding: '15px 0',
             background: 'transparent',
             border: 'none',
-            borderBottom: active ? '3px solid #6200EE' : '3px solid transparent',
-            color: active ? '#6200EE' : '#666',
+            borderBottom: active ? '3px solid #5B2A86' : '3px solid transparent',
+            color: active ? '#5B2A86' : '#666',
             fontWeight: 'bold',
             cursor: 'pointer',
             fontSize: '14px'
@@ -172,7 +172,7 @@ const ProductsManager = () => {
             {/* Form */}
             <div style={{ width: '350px', backgroundColor: 'white', padding: '30px', borderRight: '1px solid #DDD', overflowY: 'auto' }}>
                 <h3 style={{ margin: '0 0 20px 0', color: '#333', display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <Package color="#6200EE" /> {editingProductId ? 'Editar Produto' : 'Novo Produto'}
+                    <Package color="#5B2A86" /> {editingProductId ? 'Editar Produto' : 'Novo Produto'}
                 </h3>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
@@ -209,7 +209,7 @@ const ProductsManager = () => {
                             </button>
                             <button
                                 onClick={handleSave} disabled={loading}
-                                style={{ flex: 1, padding: '15px', backgroundColor: loading ? '#B39DDB' : '#6200EE', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer' }}
+                                style={{ flex: 1, padding: '15px', backgroundColor: loading ? '#C6AEDF' : '#5B2A86', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer' }}
                             >
                                 {loading ? 'SALVANDO...' : 'ATUALIZAR'}
                             </button>
@@ -217,7 +217,7 @@ const ProductsManager = () => {
                     ) : (
                         <button
                             onClick={handleSave} disabled={loading}
-                            style={{ padding: '15px', backgroundColor: loading ? '#B39DDB' : '#6200EE', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer', marginTop: 10 }}
+                            style={{ padding: '15px', backgroundColor: loading ? '#C6AEDF' : '#5B2A86', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer', marginTop: 10 }}
                         >
                             {loading ? 'SALVANDO...' : 'CADASTRAR PRODUTO'}
                         </button>
@@ -232,7 +232,7 @@ const ProductsManager = () => {
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                     <button
                         onClick={() => setImportOpen(true)}
-                        style={{ padding: '10px 16px', borderRadius: 20, border: '1px solid #6200EE', background: 'white', color: '#6200EE', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}
+                        style={{ padding: '10px 16px', borderRadius: 20, border: '1px solid #5B2A86', background: 'white', color: '#5B2A86', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}
                     >
                         <FileUp size={16} /> Importar cardápio (PDF)
                     </button>
@@ -257,7 +257,7 @@ const ProductsManager = () => {
                             border: 'none',
                             fontWeight: 'bold',
                             cursor: 'pointer',
-                            backgroundColor: selectedCategoryFilter === 'ALL' ? '#6200EE' : '#E0E0E0',
+                            backgroundColor: selectedCategoryFilter === 'ALL' ? '#5B2A86' : '#E0E0E0',
                             color: selectedCategoryFilter === 'ALL' ? 'white' : '#555',
                             whiteSpace: 'nowrap'
                         }}
@@ -274,7 +274,7 @@ const ProductsManager = () => {
                                 border: 'none',
                                 fontWeight: 'bold',
                                 cursor: 'pointer',
-                                backgroundColor: selectedCategoryFilter === c.id ? '#6200EE' : '#E0E0E0',
+                                backgroundColor: selectedCategoryFilter === c.id ? '#5B2A86' : '#E0E0E0',
                                 color: selectedCategoryFilter === c.id ? 'white' : '#555',
                                 whiteSpace: 'nowrap'
                             }}
@@ -406,7 +406,7 @@ const CategoriesManager = () => {
         <div style={{ display: 'flex', height: '100%' }}>
             <div style={{ width: '350px', backgroundColor: 'white', padding: '30px', borderRight: '1px solid #DDD' }}>
                 <h3 style={{ margin: '0 0 20px 0', color: '#333', display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <Layers color="#6200EE" /> Nova Categoria
+                    <Layers color="#5B2A86" /> Nova Categoria
                 </h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
                     <Input label="Nome da Categoria" value={name} onChange={setName} placeholder="Ex: Bebidas" />
@@ -430,7 +430,7 @@ const CategoriesManager = () => {
                     <button
                         onClick={handleSave}
                         disabled={loading}
-                        style={{ padding: '15px', backgroundColor: loading ? '#B39DDB' : '#6200EE', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer', marginTop: 10 }}
+                        style={{ padding: '15px', backgroundColor: loading ? '#C6AEDF' : '#5B2A86', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: loading ? 'not-allowed' : 'pointer', marginTop: 10 }}
                     >
                         {loading ? 'SALVANDO...' : 'SALVAR CATEGORIA'}
                     </button>
@@ -445,7 +445,7 @@ const CategoriesManager = () => {
                             <div>
                                 <div style={{ fontWeight: 'bold', fontSize: '16px' }}>{c.name}</div>
                                 <div style={{ fontSize: '12px', color: '#888', marginTop: 5 }}>🖨️ {c.kitchen || 'Sem impressão'}</div>
-                                <div style={{ fontSize: '12px', color: '#6200EE', marginTop: 5 }}>{c._count?.products || 0} produtos</div>
+                                <div style={{ fontSize: '12px', color: '#5B2A86', marginTop: 5 }}>{c._count?.products || 0} produtos</div>
                             </div>
                             <button onClick={() => handleDelete(c.id)} style={{ border: 'none', background: '#FFEBEE', color: '#D32F2F', borderRadius: 4, padding: 8, cursor: 'pointer' }}><Trash2 size={16} /></button>
                         </div>

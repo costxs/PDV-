@@ -30,7 +30,7 @@ export const CashierStatusBadge: React.FC<CashierStatusBadgeProps> = ({ theme, o
     }, []);
 
     // Cores baseadas no status
-    const badgeColor = isOpen ? (theme?.primary || '#6200EE') : '#D32F2F'; // Roxo (Aberto) ou Vermelho (Fechado)
+    const badgeColor = isOpen ? '#557550' : '#C62828'; // Verde (Aberto) ou Vermelho (Fechado)
     const label = isOpen ? 'ABERTO' : 'FECHADO';
 
     return (
@@ -41,7 +41,7 @@ export const CashierStatusBadge: React.FC<CashierStatusBadgeProps> = ({ theme, o
                 padding: '6px 6px 6px 15px',
                 backgroundColor: isActive ? 'white' : '#F5F5F5',
                 border: isActive ? `2px solid ${theme.primary}` : `1px solid ${isOpen ? badgeColor : '#CCC'}`,
-                borderRadius: '50px',
+                borderRadius: '16px 4px 16px 4px',
                 cursor: 'pointer',
                 transition: 'all 0.2s',
                 textDecoration: 'none',
@@ -60,7 +60,7 @@ export const CashierStatusBadge: React.FC<CashierStatusBadgeProps> = ({ theme, o
                 backgroundColor: badgeColor,
                 color: 'white',
                 padding: '4px 12px',
-                borderRadius: '20px',
+                borderRadius: '12px 3px 12px 3px',
                 fontSize: '11px',
                 fontWeight: 'bold',
                 textTransform: 'uppercase'

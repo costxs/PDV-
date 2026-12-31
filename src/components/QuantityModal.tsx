@@ -29,10 +29,10 @@ export const QuantityModal: React.FC<QuantityModalProps> = ({ isVisible, product
     const total = (product.price * quantity).toFixed(2);
 
     const defaultTheme = {
-        primary: '#6200EE',
+        primary: '#5B2A86',
         surface: '#FFFFFF',
-        bgApp: '#F4F6F8',
-        textMain: '#212121'
+        bgApp: '#F4F1F9',
+        textMain: '#2A1440'
     };
 
     const currentTheme = theme || defaultTheme;

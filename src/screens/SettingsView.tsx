@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { cleanCnpj, formatCnpj, isValidCnpj } from '../utils/cnpj';
+import { generatePosBillDataHTML } from '../utils/printer';
 import { useSettingsStore, PrinterConfig } from '../store/useSettingsStore';
 import { useAlertStore } from '../store/useAlertStore';
 import {
@@ -23,12 +25,12 @@ export const SettingsView = ({ onClose }: { onClose?: () => void }) => {
     ];
 
     return (
-        <div style={{ display: 'flex', height: '100%', backgroundColor: '#F0F2F5', fontFamily: 'Inter, sans-serif' }}>
+        <div style={{ display: 'flex', height: '100%', backgroundColor: '#F4F1F9', fontFamily: 'Figtree, sans-serif' }}>
 
             {/* SIDEBAR */}
-            <div style={{ width: '280px', backgroundColor: '#333333', color: 'white', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ padding: '20px', borderBottom: '1px solid #444', fontSize: '18px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <Settings color="#6200EE" /> CONFIGURAÇÃO
+            <div style={{ width: '280px', backgroundColor: '#2A1440', color: 'white', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ padding: '20px', borderBottom: '1px solid rgba(255,255,255,0.14)', fontSize: '18px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <Settings color="#A9C49F" /> CONFIGURAÇÃO
                 </div>
                 <div style={{ flex: 1, overflowY: 'auto' }}>
                     {menuItems.map(item => (
@@ -39,7 +41,7 @@ export const SettingsView = ({ onClose }: { onClose?: () => void }) => {
                                 width: '100%',
                                 display: 'flex', alignItems: 'center', gap: '15px',
                                 padding: '15px 20px',
-                                background: activeTab === item.id ? '#6200EE' : 'transparent',
+                                background: activeTab === item.id ? '#5B2A86' : 'transparent',
                                 border: 'none',
                                 color: 'white',
                                 cursor: 'pointer',
@@ -83,55 +85,88 @@ export const SettingsView = ({ onClose }: { onClose?: () => void }) => {
 // --- SUB-COMPONENTS ---
 
 // --- PRINT OPTIONS SETTINGS ---
+const PREVIEW_ORDER = {
+    tableNum: 7,
+    waiterName: 'Ana',
+    paperSize: '80mm' as const,
+    items: [
+        { name: 'X-Salada', quantity: 2, price: 18 },
+        { name: 'Suco de cupuaçu', quantity: 1, price: 9.5 },
+        { name: 'Porção de batata', quantity: 1, price: 22 },
+    ],
+};
+
+const fieldLabel: React.CSSProperties = { display: 'block', fontSize: '14px', color: '#4A3560', marginBottom: '6px', fontWeight: 600 };
+const fieldInput: React.CSSProperties = { width: '100%', padding: '13px 14px', border: '1px solid #8D7BA3', borderRadius: '16px 4px 16px 4px', fontSize: '16px', color: '#2A1440', boxSizing: 'border-box' };
+const fieldHelp: React.CSSProperties = { fontSize: '13px', color: '#5F5170', margin: '6px 0 0 0' };
+
 const PrintOptionsSettings = () => {
     const { printOptions, updatePrintOptions } = useSettingsStore();
     const { showAlert } = useAlertStore();
 
     const [formName, setFormName] = useState(printOptions?.restaurantName ?? '');
+    const [formCnpj, setFormCnpj] = useState(formatCnpj(printOptions?.cnpj ?? ''));
     const [formFooter, setFormFooter] = useState(printOptions?.footerMessage ?? '');
 
+    const cnpjComplete = cleanCnpj(formCnpj).length === 14;
+    const cnpjOk = !formCnpj || isValidCnpj(formCnpj);
+    const cnpjError = !cnpjOk && cnpjComplete ? 'CNPJ inválido. Confira os números.' : '';
+
+    const preview = generatePosBillDataHTML(PREVIEW_ORDER, {
+        restaurantName: formName,
+        cnpj: cnpjOk ? cleanCnpj(formCnpj) : '',
+        footerMessage: formFooter,
+    });
+
     const handleSave = () => {
-        updatePrintOptions({
-            restaurantName: formName,
-            footerMessage: formFooter
-        });
+        if (!cnpjOk) {
+            showAlert(cnpjComplete ? 'CNPJ inválido. Confira os números.' : 'O CNPJ está incompleto. Digite os 14 caracteres ou deixe o campo vazio.');
+            return;
+        }
+        updatePrintOptions({ restaurantName: formName, cnpj: cleanCnpj(formCnpj), footerMessage: formFooter });
         showAlert('Opções de impressão salvas com sucesso!');
     };
 
     return (
-        <div style={{ backgroundColor: 'white', borderRadius: '4px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', padding: '20px', maxWidth: '600px' }}>
-            <h3 style={{ margin: '0 0 20px 0', color: '#333' }}>Cabeçalho e Rodapé</h3>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '32px', alignItems: 'flex-start' }}>
+            <div style={{ flex: '1 1 380px', maxWidth: '560px', backgroundColor: 'white', borderRadius: '28px 4px 28px 4px', border: '1px solid #DDD3E8', padding: '28px', boxSizing: 'border-box' }}>
+                <h3 style={{ margin: '0 0 22px 0', color: '#2A1440', fontSize: '24px' }}>Dados da empresa na impressão</h3>
 
-            <div style={{ marginBottom: '15px' }}>
-                <label style={{ display: 'block', fontSize: '13px', color: '#666', marginBottom: '5px', fontWeight: 'bold' }}>NOME DO ESTABELECIMENTO</label>
-                <input
-                    type="text"
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    placeholder="Ex: SABORES SALINAS"
-                    style={{ width: '100%', padding: '10px', border: '1px solid #DDD', borderRadius: '4px', outline: 'none', boxSizing: 'border-box' }}
-                />
-                <p style={{ fontSize: '11px', color: '#999', margin: '5px 0 0 0' }}>Sai no topo da comanda da cozinha e da conferência de mesa. Deixe vazio para não imprimir.</p>
+                <div style={{ marginBottom: '20px' }}>
+                    <label htmlFor="print-name" style={fieldLabel}>Nome do estabelecimento</label>
+                    <input id="print-name" type="text" value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="Ex: Sabores Salinas" style={fieldInput} />
+                    <p style={fieldHelp}>Sai na comanda da cozinha e na conta. Deixe vazio para não imprimir.</p>
+                </div>
+
+                <div style={{ marginBottom: '20px' }}>
+                    <label htmlFor="print-cnpj" style={fieldLabel}>CNPJ da empresa</label>
+                    <input
+                        id="print-cnpj" type="text" value={formCnpj} maxLength={18} autoComplete="off"
+                        onChange={(e) => setFormCnpj(formatCnpj(e.target.value))}
+                        placeholder="00.000.000/0000-00"
+                        aria-invalid={!!cnpjError} aria-describedby="print-cnpj-help"
+                        style={{ ...fieldInput, borderColor: cnpjError ? '#C62828' : '#8D7BA3' }}
+                    />
+                    <p id="print-cnpj-help" style={{ ...fieldHelp, color: cnpjError ? '#C62828' : '#5F5170' }}>
+                        {cnpjError || 'Sai na conta, abaixo do nome. Deixe vazio para não imprimir.'}
+                    </p>
+                </div>
+
+                <div style={{ marginBottom: '26px' }}>
+                    <label htmlFor="print-footer" style={fieldLabel}>Mensagem de rodapé</label>
+                    <input id="print-footer" type="text" value={formFooter} onChange={(e) => setFormFooter(e.target.value)} placeholder="Ex: Obrigado pela preferência!" style={fieldInput} />
+                    <p style={fieldHelp}>Sai no final da conta.</p>
+                </div>
+
+                <button onClick={handleSave} style={{ height: '50px', padding: '0 28px', backgroundColor: '#5B2A86', color: 'white', border: 'none', borderRadius: '20px 4px 20px 4px', fontWeight: 'bold', fontSize: '16px', cursor: 'pointer' }}>
+                    Salvar
+                </button>
             </div>
 
-            <div style={{ marginBottom: '25px' }}>
-                <label style={{ display: 'block', fontSize: '13px', color: '#666', marginBottom: '5px', fontWeight: 'bold' }}>MENSAGEM DE RODAPÉ (AGRADECIMENTO)</label>
-                <input
-                    type="text"
-                    value={formFooter}
-                    onChange={(e) => setFormFooter(e.target.value)}
-                    placeholder="Ex: OBRIGADO PELA PREFERÊNCIA!"
-                    style={{ width: '100%', padding: '10px', border: '1px solid #DDD', borderRadius: '4px', outline: 'none', boxSizing: 'border-box' }}
-                />
-                <p style={{ fontSize: '11px', color: '#999', margin: '5px 0 0 0' }}>Sai no final da conferência de mesa.</p>
+            <div style={{ flex: '0 0 auto', backgroundColor: '#C9D8C3', borderRadius: '28px 4px 28px 4px', padding: '24px 28px' }}>
+                <div style={{ fontWeight: 600, fontSize: '15px', color: '#2A1440', marginBottom: '14px' }}>Prévia da conta</div>
+                <iframe title="Prévia da conta impressa" srcDoc={preview} sandbox="" style={{ display: 'block', width: '274px', height: '600px', border: 'none', backgroundColor: 'white' }} />
             </div>
-
-            <button
-                onClick={handleSave}
-                style={{ backgroundColor: '#6200EE', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
-            >
-                Salvar Opções
-            </button>
         </div>
     );
 };
@@ -239,7 +274,7 @@ const ShiftsSettings = () => {
                         setIsDrawerOpen(true);
                     }}
                     style={{
-                        backgroundColor: '#333', color: 'white', border: 'none', padding: '10px 15px',
+                        backgroundColor: '#5B2A86', color: 'white', border: 'none', padding: '10px 15px',
                         borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px',
                         fontSize: '13px', fontWeight: 'bold'
                     }}
@@ -291,7 +326,7 @@ const ShiftsSettings = () => {
                 <>
                     <div onClick={() => setIsDrawerOpen(false)} style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.3)', zIndex: 99 }} />
                     <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: '400px', backgroundColor: '#F5F5F5', boxShadow: '-5px 0 15px rgba(0,0,0,0.1)', zIndex: 100, display: 'flex', flexDirection: 'column' }}>
-                        <div style={{ backgroundColor: '#6200EE', color: 'white', padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ backgroundColor: '#5B2A86', color: 'white', padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 'bold' }}>{editingId ? 'EDITAR JORNADA' : 'NOVA JORNADA'}</h3>
                             <button onClick={() => setIsDrawerOpen(false)} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}><X size={20} /></button>
                         </div>
@@ -334,7 +369,7 @@ const ShiftsSettings = () => {
                         </div>
                         <div style={{ padding: '20px', backgroundColor: '#EEE', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                             <button onClick={() => setIsDrawerOpen(false)} style={{ padding: '10px 15px', backgroundColor: 'white', border: '1px solid #DDD', borderRadius: '4px', cursor: 'pointer', color: '#666' }}> Cancelar</button>
-                            <button onClick={handleSave} disabled={!formName} style={{ padding: '10px 20px', backgroundColor: formName ? '#6200EE' : '#CCC', border: 'none', borderRadius: '4px', cursor: formName ? 'pointer' : 'not-allowed', color: 'white', fontWeight: 'bold' }}>Salvar Jornada</button>
+                            <button onClick={handleSave} disabled={!formName} style={{ padding: '10px 20px', backgroundColor: formName ? '#5B2A86' : '#CCC', border: 'none', borderRadius: '4px', cursor: formName ? 'pointer' : 'not-allowed', color: 'white', fontWeight: 'bold' }}>Salvar Jornada</button>
                         </div>
                     </div>
                 </>
@@ -430,14 +465,14 @@ const PrintersSettings = () => {
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                 {/* Header Row */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                    <h2 style={{ fontSize: '22px', fontWeight: 'bold', color: '#2D2B3D', margin: 0, letterSpacing: '0.5px' }}>
+                    <h2 style={{ fontSize: '22px', fontWeight: 'bold', color: '#2A1440', margin: 0, letterSpacing: '0.5px' }}>
                         IMPRESSORAS
                     </h2>
                     {!isDrawerOpen && (
                         <button
                             onClick={() => handleOpenDrawer()}
                             style={{
-                                backgroundColor: '#5F46E8',
+                                backgroundColor: '#5B2A86',
                                 color: 'white',
                                 border: 'none',
                                 padding: '10px 20px',
@@ -448,7 +483,7 @@ const PrintersSettings = () => {
                                 gap: '8px',
                                 fontSize: '13px',
                                 fontWeight: 'bold',
-                                boxShadow: '0 4px 14px rgba(95, 70, 232, 0.3)'
+                                boxShadow: '0 4px 14px rgba(91, 42, 134, 0.3)'
                             }}
                         >
                             <Plus size={16} /> Nova impressora
@@ -457,14 +492,14 @@ const PrintersSettings = () => {
                 </div>
 
                 {/* Table Container */}
-                <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #E8E5F6', boxShadow: '0 4px 20px rgba(95, 70, 232, 0.04)', overflow: 'hidden', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #E4DBEE', boxShadow: '0 4px 20px rgba(91, 42, 134, 0.04)', overflow: 'hidden', flex: 1, display: 'flex', flexDirection: 'column' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                         <thead>
-                            <tr style={{ backgroundColor: '#F8F7FD', borderBottom: '1px solid #E8E5F6' }}>
-                                <th style={{ padding: '16px 20px', textAlign: 'left', color: '#666680', fontSize: '13px', fontWeight: '600', width: '160px' }}>ID</th>
-                                <th style={{ padding: '16px 20px', textAlign: 'left', color: '#666680', fontSize: '13px', fontWeight: '600' }}>Nome</th>
-                                <th style={{ padding: '16px 20px', textAlign: 'left', color: '#666680', fontSize: '13px', fontWeight: '600' }}>Interface</th>
-                                <th style={{ padding: '16px 20px', textAlign: 'right', color: '#666680', fontSize: '13px', fontWeight: '600', width: '100px' }}>Ações</th>
+                            <tr style={{ backgroundColor: '#F9F7FC', borderBottom: '1px solid #E4DBEE' }}>
+                                <th style={{ padding: '16px 20px', textAlign: 'left', color: '#5F5170', fontSize: '13px', fontWeight: '600', width: '160px' }}>ID</th>
+                                <th style={{ padding: '16px 20px', textAlign: 'left', color: '#5F5170', fontSize: '13px', fontWeight: '600' }}>Nome</th>
+                                <th style={{ padding: '16px 20px', textAlign: 'left', color: '#5F5170', fontSize: '13px', fontWeight: '600' }}>Interface</th>
+                                <th style={{ padding: '16px 20px', textAlign: 'right', color: '#5F5170', fontSize: '13px', fontWeight: '600', width: '100px' }}>Ações</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -476,15 +511,15 @@ const PrintersSettings = () => {
                                 </tr>
                             ) : (
                                 printers.map((p) => (
-                                    <tr key={p.id} style={{ borderBottom: '1px solid #F0EDFA', transition: 'background 0.2s' }}>
-                                        <td style={{ padding: '16px 20px', color: '#666680', fontSize: '13px', fontFamily: 'monospace' }}>{p.id}</td>
-                                        <td style={{ padding: '16px 20px', fontWeight: 'bold', color: '#2D2B3D', fontSize: '14px' }}>
+                                    <tr key={p.id} style={{ borderBottom: '1px solid #EFE8F6', transition: 'background 0.2s' }}>
+                                        <td style={{ padding: '16px 20px', color: '#5F5170', fontSize: '13px', fontFamily: 'monospace' }}>{p.id}</td>
+                                        <td style={{ padding: '16px 20px', fontWeight: 'bold', color: '#2A1440', fontSize: '14px' }}>
                                             {p.name || p.printerName}
                                         </td>
                                         <td style={{ padding: '16px 20px' }}>
                                             <span style={{
-                                                backgroundColor: '#ECE8FD',
-                                                color: '#5F46E8',
+                                                backgroundColor: '#EFE8F6',
+                                                color: '#5B2A86',
                                                 padding: '6px 12px',
                                                 borderRadius: '8px',
                                                 fontSize: '12px',
@@ -501,7 +536,7 @@ const PrintersSettings = () => {
                                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                                                 <button
                                                     onClick={() => handleOpenDrawer(p)}
-                                                    style={{ border: 'none', background: '#F4F3F9', color: '#5F46E8', borderRadius: '6px', padding: '6px', cursor: 'pointer' }}
+                                                    style={{ border: 'none', background: '#F4F3F9', color: '#5B2A86', borderRadius: '6px', padding: '6px', cursor: 'pointer' }}
                                                     title="Editar"
                                                 >
                                                     <Edit size={16} />
@@ -520,7 +555,7 @@ const PrintersSettings = () => {
                             )}
                         </tbody>
                     </table>
-                    <div style={{ marginTop: 'auto', padding: '16px 20px', borderTop: '1px solid #F0EDFA', fontSize: '13px', color: '#666680', backgroundColor: '#FAFAFE' }}>
+                    <div style={{ marginTop: 'auto', padding: '16px 20px', borderTop: '1px solid #EFE8F6', fontSize: '13px', color: '#5F5170', backgroundColor: '#FAF8FD' }}>
                         Mostrando {printers.length} de {printers.length} impressoras
                     </div>
                 </div>
@@ -532,23 +567,23 @@ const PrintersSettings = () => {
                     width: '420px',
                     backgroundColor: 'white',
                     borderRadius: '12px',
-                    border: '1px solid #E8E5F6',
-                    boxShadow: '0 4px 20px rgba(95, 70, 232, 0.08)',
+                    border: '1px solid #E4DBEE',
+                    boxShadow: '0 4px 20px rgba(91, 42, 134, 0.08)',
                     display: 'flex',
                     flexDirection: 'column',
                     overflow: 'hidden'
                 }}>
                     {/* Header */}
-                    <div style={{ padding: '20px 24px', borderBottom: '1px solid #E8E5F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ padding: '20px 24px', borderBottom: '1px solid #E4DBEE', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#ECE8FD', color: '#5F46E8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#EFE8F6', color: '#5B2A86', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                 <Printer size={18} />
                             </div>
-                            <span style={{ fontSize: '15px', fontWeight: 'bold', color: '#2D2B3D', letterSpacing: '0.5px' }}>
+                            <span style={{ fontSize: '15px', fontWeight: 'bold', color: '#2A1440', letterSpacing: '0.5px' }}>
                                 {editingPrinterId ? 'EDITAR IMPRESSORA' : 'NOVA IMPRESSORA'}
                             </span>
                         </div>
-                        <button onClick={() => setIsDrawerOpen(false)} style={{ background: 'none', border: 'none', color: '#8888A0', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+                        <button onClick={() => setIsDrawerOpen(false)} style={{ background: 'none', border: 'none', color: '#74667F', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
                             <X size={20} />
                         </button>
                     </div>
@@ -559,49 +594,49 @@ const PrintersSettings = () => {
                         {/* SECTION 1: CONFIGURAÇÃO DE CONEXÃO */}
                         <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-                                <Sliders size={16} color="#5F46E8" />
-                                <span style={{ color: '#5F46E8', fontWeight: 'bold', fontSize: '12px', letterSpacing: '0.5px' }}>CONFIGURAÇÃO DE CONEXÃO</span>
+                                <Sliders size={16} color="#5B2A86" />
+                                <span style={{ color: '#5B2A86', fontWeight: 'bold', fontSize: '12px', letterSpacing: '0.5px' }}>CONFIGURAÇÃO DE CONEXÃO</span>
                             </div>
 
                             <div style={{ marginBottom: '16px' }}>
-                                <label style={{ display: 'block', fontSize: '12px', color: '#666680', marginBottom: '6px', fontWeight: '600' }}>Interface *</label>
+                                <label style={{ display: 'block', fontSize: '12px', color: '#5F5170', marginBottom: '6px', fontWeight: '600' }}>Interface *</label>
                                 <select
                                     value={formInterface}
                                     onChange={(e) => setFormInterface(e.target.value)}
-                                    style={{ width: '100%', padding: '12px 14px', backgroundColor: '#F8F7FD', border: '1px solid #E4E0F5', borderRadius: '8px', outline: 'none', fontSize: '14px', color: '#2D2B3D', boxSizing: 'border-box' }}
+                                    style={{ width: '100%', padding: '12px 14px', backgroundColor: '#F9F7FC', border: '1px solid #DDD3E8', borderRadius: '8px', outline: 'none', fontSize: '14px', color: '#2A1440', boxSizing: 'border-box' }}
                                 >
                                     <option>Driver Sistema Operativo</option>
                                 </select>
                             </div>
 
                             <div>
-                                <label style={{ display: 'block', fontSize: '12px', color: '#666680', marginBottom: '6px', fontWeight: '600' }}>Impressora *</label>
+                                <label style={{ display: 'block', fontSize: '12px', color: '#5F5170', marginBottom: '6px', fontWeight: '600' }}>Impressora *</label>
                                 <select
                                     value={formPrinterName}
                                     onChange={(e) => setFormPrinterName(e.target.value)}
-                                    style={{ width: '100%', padding: '12px 14px', backgroundColor: '#F8F7FD', border: '1px solid #E4E0F5', borderRadius: '8px', outline: 'none', fontSize: '14px', color: '#2D2B3D', boxSizing: 'border-box' }}
+                                    style={{ width: '100%', padding: '12px 14px', backgroundColor: '#F9F7FC', border: '1px solid #DDD3E8', borderRadius: '8px', outline: 'none', fontSize: '14px', color: '#2A1440', boxSizing: 'border-box' }}
                                 >
                                     <option value="">Selecione...</option>
                                     {systemPrinters.map((p, idx) => (
                                         <option key={idx} value={p.name}>{p.name}</option>
                                     ))}
                                 </select>
-                                {loading && <div style={{ fontSize: '11px', color: '#8888A0', marginTop: '4px' }}>Carregando impressoras do sistema...</div>}
+                                {loading && <div style={{ fontSize: '11px', color: '#74667F', marginTop: '4px' }}>Carregando impressoras do sistema...</div>}
                             </div>
                         </div>
 
                         {/* SECTION 2: PREFERÊNCIAS DE IMPRESSÃO */}
                         <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-                                <Sliders size={16} color="#5F46E8" />
-                                <span style={{ color: '#5F46E8', fontWeight: 'bold', fontSize: '12px', letterSpacing: '0.5px' }}>PREFERÊNCIAS DE IMPRESSÃO</span>
+                                <Sliders size={16} color="#5B2A86" />
+                                <span style={{ color: '#5B2A86', fontWeight: 'bold', fontSize: '12px', letterSpacing: '0.5px' }}>PREFERÊNCIAS DE IMPRESSÃO</span>
                             </div>
 
                             <div
                                 onClick={() => setFormTableControl(!formTableControl)}
                                 style={{
                                     backgroundColor: 'white',
-                                    border: '1px solid #E4E0F5',
+                                    border: '1px solid #DDD3E8',
                                     borderRadius: '8px',
                                     padding: '14px 16px',
                                     display: 'flex',
@@ -615,17 +650,17 @@ const PrintersSettings = () => {
                                     type="checkbox"
                                     checked={formTableControl}
                                     onChange={(e) => setFormTableControl(e.target.checked)}
-                                    style={{ width: '18px', height: '18px', accentColor: '#5F46E8', cursor: 'pointer' }}
+                                    style={{ width: '18px', height: '18px', accentColor: '#5B2A86', cursor: 'pointer' }}
                                 />
-                                <span style={{ fontSize: '14px', fontWeight: '600', color: '#2D2B3D' }}>Controle de Mesa</span>
+                                <span style={{ fontSize: '14px', fontWeight: '600', color: '#2A1440' }}>Controle de Mesa</span>
                             </div>
 
                             <div style={{ marginBottom: '12px' }}>
-                                <label style={{ display: 'block', fontSize: '12px', color: '#666680', marginBottom: '6px', fontWeight: '600' }}>Tamanho do Papel</label>
+                                <label style={{ display: 'block', fontSize: '12px', color: '#5F5170', marginBottom: '6px', fontWeight: '600' }}>Tamanho do Papel</label>
                                 <select
                                     value={formPaperSize}
                                     onChange={(e) => setFormPaperSize(e.target.value as '58mm' | '80mm')}
-                                    style={{ width: '100%', padding: '12px 14px', backgroundColor: '#F8F7FD', border: '1px solid #E4E0F5', borderRadius: '8px', outline: 'none', fontSize: '14px', color: '#2D2B3D', boxSizing: 'border-box' }}
+                                    style={{ width: '100%', padding: '12px 14px', backgroundColor: '#F9F7FC', border: '1px solid #DDD3E8', borderRadius: '8px', outline: 'none', fontSize: '14px', color: '#2A1440', boxSizing: 'border-box' }}
                                 >
                                     <option value="58mm">Bobina 58mm</option>
                                     <option value="80mm">Bobina 80mm</option>
@@ -635,7 +670,7 @@ const PrintersSettings = () => {
                             <button
                                 type="button"
                                 onClick={() => setShowAdvanced(!showAdvanced)}
-                                style={{ background: 'none', border: 'none', color: '#5F46E8', fontWeight: 'bold', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', padding: 0 }}
+                                style={{ background: 'none', border: 'none', color: '#5B2A86', fontWeight: 'bold', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', padding: 0 }}
                             >
                                 <PlusCircle size={15} /> {showAdvanced ? 'Ocultar opções avançadas' : 'Mostrar opções avançadas'}
                             </button>
@@ -644,11 +679,11 @@ const PrintersSettings = () => {
                         {/* SECTION 3: SETORES (COZINHAS) */}
                         <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-                                <Network size={16} color="#5F46E8" />
-                                <span style={{ color: '#5F46E8', fontWeight: 'bold', fontSize: '12px', letterSpacing: '0.5px' }}>SETORES (COZINHAS)</span>
+                                <Network size={16} color="#5B2A86" />
+                                <span style={{ color: '#5B2A86', fontWeight: 'bold', fontSize: '12px', letterSpacing: '0.5px' }}>SETORES (COZINHAS)</span>
                             </div>
 
-                            <div style={{ backgroundColor: 'white', border: '1px solid #E4E0F5', borderRadius: '8px', padding: '16px' }}>
+                            <div style={{ backgroundColor: 'white', border: '1px solid #DDD3E8', borderRadius: '8px', padding: '16px' }}>
                                 {availableKitchens.map((kitchen, idx) => (
                                     <div key={kitchen} style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: idx === availableKitchens.length - 1 ? 0 : '14px' }}>
                                         <input
@@ -656,9 +691,9 @@ const PrintersSettings = () => {
                                             id={`k-${kitchen}`}
                                             checked={formKitchens.includes(kitchen)}
                                             onChange={() => toggleKitchen(kitchen)}
-                                            style={{ width: '18px', height: '18px', accentColor: '#5F46E8', cursor: 'pointer' }}
+                                            style={{ width: '18px', height: '18px', accentColor: '#5B2A86', cursor: 'pointer' }}
                                         />
-                                        <label htmlFor={`k-${kitchen}`} style={{ fontSize: '14px', fontWeight: '500', color: '#2D2B3D', cursor: 'pointer' }}>
+                                        <label htmlFor={`k-${kitchen}`} style={{ fontSize: '14px', fontWeight: '500', color: '#2A1440', cursor: 'pointer' }}>
                                             {kitchen}
                                         </label>
                                     </div>
@@ -669,16 +704,16 @@ const PrintersSettings = () => {
                     </div>
 
                     {/* Footer Actions */}
-                    <div style={{ padding: '16px 24px', backgroundColor: '#FAFAFE', borderTop: '1px solid #E8E5F6', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+                    <div style={{ padding: '16px 24px', backgroundColor: '#FAF8FD', borderTop: '1px solid #E4DBEE', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
                         <button
                             onClick={() => setIsDrawerOpen(false)}
-                            style={{ padding: '10px 20px', backgroundColor: 'white', border: '1px solid #E4E0F5', borderRadius: '8px', cursor: 'pointer', color: '#666680', fontWeight: 'bold', fontSize: '14px' }}
+                            style={{ padding: '10px 20px', backgroundColor: 'white', border: '1px solid #DDD3E8', borderRadius: '8px', cursor: 'pointer', color: '#5F5170', fontWeight: 'bold', fontSize: '14px' }}
                         >
                             Cancelar
                         </button>
                         <button
                             onClick={handleSave}
-                            style={{ padding: '10px 24px', backgroundColor: '#5F46E8', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', boxShadow: '0 4px 14px rgba(95, 70, 232, 0.35)' }}
+                            style={{ padding: '10px 24px', backgroundColor: '#5B2A86', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', boxShadow: '0 4px 14px rgba(91, 42, 134, 0.35)' }}
                         >
                             Salvar
                         </button>
@@ -775,7 +810,7 @@ const PaymentsSettings = () => {
                         setIsDrawerOpen(true);
                     }}
                     style={{
-                        backgroundColor: '#333', color: 'white', border: 'none', padding: '10px 15px',
+                        backgroundColor: '#5B2A86', color: 'white', border: 'none', padding: '10px 15px',
                         borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px',
                         fontSize: '13px', fontWeight: 'bold'
                     }}
@@ -843,7 +878,7 @@ const PaymentsSettings = () => {
                     <div onClick={() => setIsDrawerOpen(false)} style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.3)', zIndex: 99 }} />
                     <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: '400px', backgroundColor: '#F5F5F5', boxShadow: '-5px 0 15px rgba(0,0,0,0.1)', zIndex: 100, display: 'flex', flexDirection: 'column' }}>
 
-                        <div style={{ backgroundColor: '#6200EE', color: 'white', padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ backgroundColor: '#5B2A86', color: 'white', padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 'bold' }}>NOVO MÉTODO</h3>
                             <button onClick={() => setIsDrawerOpen(false)} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}><X size={20} /></button>
                         </div>
@@ -880,7 +915,7 @@ const PaymentsSettings = () => {
 
                         <div style={{ padding: '20px', backgroundColor: '#EEE', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                             <button onClick={() => setIsDrawerOpen(false)} style={{ padding: '10px 15px', backgroundColor: 'white', border: '1px solid #DDD', borderRadius: '4px', cursor: 'pointer', color: '#666' }}> Cancelar</button>
-                            <button onClick={handleSave} disabled={!formName} style={{ padding: '10px 20px', backgroundColor: formName ? '#6200EE' : '#CCC', border: 'none', borderRadius: '4px', cursor: formName ? 'pointer' : 'not-allowed', color: 'white', fontWeight: 'bold' }}>Salvar Método</button>
+                            <button onClick={handleSave} disabled={!formName} style={{ padding: '10px 20px', backgroundColor: formName ? '#5B2A86' : '#CCC', border: 'none', borderRadius: '4px', cursor: formName ? 'pointer' : 'not-allowed', color: 'white', fontWeight: 'bold' }}>Salvar Método</button>
                         </div>
                     </div>
                 </>

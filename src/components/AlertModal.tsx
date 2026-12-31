@@ -45,7 +45,7 @@ export const AlertModal = () => {
                     borderBottom: '1px solid #F3F4F6'
                 }}>
                     {type === 'alert' ? (
-                        <AlertCircle size={24} color="#6366F1" />
+                        <AlertCircle size={24} color="#5B2A86" />
                     ) : (
                         <HelpCircle size={24} color="#F59E0B" />
                     )}
@@ -88,7 +88,7 @@ export const AlertModal = () => {
                             padding: '8px 20px',
                             borderRadius: '6px',
                             border: 'none',
-                            backgroundColor: '#6366F1',
+                            backgroundColor: '#5B2A86',
                             color: 'white',
                             fontSize: '14px',
                             fontWeight: '500',

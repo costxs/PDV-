@@ -100,14 +100,14 @@ export const MenuImportModal = ({ categories, existing, onClose, onImported }: P
         <div role="dialog" aria-label="Importar cardápio" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <div style={{ background: 'white', borderRadius: 12, width: 'min(960px, 94vw)', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,0.25)' }}>
                 <div style={{ padding: '18px 24px', borderBottom: '1px solid #EEE', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10, color: '#333' }}><FileUp color="#6200EE" /> Importar cardápio em PDF</h3>
+                    <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10, color: '#333' }}><FileUp color="#5B2A86" /> Importar cardápio em PDF</h3>
                     <button aria-label="Fechar" onClick={onClose} disabled={saving} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#666' }}><X /></button>
                 </div>
 
                 <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
                     <input ref={inputRef} type="file" accept="application/pdf,.pdf" style={{ display: 'none' }} onChange={(e) => handleFile(e.target.files?.[0])} />
                     <button onClick={() => inputRef.current?.click()} disabled={reading || saving}
-                        style={{ padding: '11px 18px', background: '#6200EE', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
+                        style={{ padding: '11px 18px', background: '#5B2A86', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
                         {reading ? <Loader2 size={16} className="spin" /> : <FileUp size={16} />} {reading ? 'LENDO PDF...' : rows.length ? 'ESCOLHER OUTRO PDF' : 'ESCOLHER PDF'}
                     </button>
                     <span style={{ fontSize: 13, color: '#666' }}>{fileName || 'O PDF é lido aqui no computador. Depois você confere a lista antes de cadastrar.'}</span>
@@ -126,7 +126,7 @@ export const MenuImportModal = ({ categories, existing, onClose, onImported }: P
                                 <thead style={{ position: 'sticky', top: 0, background: '#FAFAFA' }}>
                                     <tr style={{ textAlign: 'left', color: '#666', fontSize: 11 }}>
                                         <th style={cell}>
-                                            <button aria-label={allOn ? 'Desmarcar todos' : 'Marcar todos'} onClick={() => setRows((rs) => rs.map((r) => ({ ...r, include: !allOn })))} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#6200EE', padding: 0 }}>
+                                            <button aria-label={allOn ? 'Desmarcar todos' : 'Marcar todos'} onClick={() => setRows((rs) => rs.map((r) => ({ ...r, include: !allOn })))} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#5B2A86', padding: 0 }}>
                                                 {allOn ? <CheckSquare size={18} /> : <Square size={18} />}
                                             </button>
                                         </th>
@@ -163,7 +163,7 @@ export const MenuImportModal = ({ categories, existing, onClose, onImported }: P
                                 <input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} /> Atualizar o preço dos produtos que já existem
                             </label>
                             <button onClick={handleImport} disabled={saving || !selected.length}
-                                style={{ padding: '13px 22px', background: saving || !selected.length ? '#B39DDB' : '#6200EE', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: saving ? 'not-allowed' : 'pointer' }}>
+                                style={{ padding: '13px 22px', background: saving || !selected.length ? '#C6AEDF' : '#5B2A86', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: saving ? 'not-allowed' : 'pointer' }}>
                                 {saving ? 'CADASTRANDO...' : `CADASTRAR ${selected.length} PRODUTO(S)`}
                             </button>
                         </div>

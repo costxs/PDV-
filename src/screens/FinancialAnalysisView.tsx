@@ -60,19 +60,19 @@ export const FinancialAnalysisView = () => {
     };
 
     return (
-        <div style={{ flex: 1, backgroundColor: '#F4F6F8', padding: '24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '24px', position: 'relative' }}>
+        <div style={{ flex: 1, backgroundColor: '#F4F1F9', padding: '24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '24px', position: 'relative' }}>
 
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                    <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#212121', margin: 0 }}>Análise Financeira</h1>
+                    <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#2A1440', margin: 0 }}>Análise Financeira</h1>
                     <p style={{ color: '#757575', margin: '4px 0 0 0', fontSize: '14px' }}>Visão completa da saúde do seu negócio</p>
                 </div>
                 <div style={{ display: 'flex', gap: '10px' }}>
                     <button onClick={fetchData} style={{ backgroundColor: 'white', border: '1px solid #DDD', padding: '8px 16px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
                         <Calendar size={16} /> Atualizar
                     </button>
-                    <button style={{ backgroundColor: '#6200EE', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' }}>
+                    <button style={{ backgroundColor: '#5B2A86', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' }}>
                         <FileText size={16} /> Exportar Relatório
                     </button>
                 </div>
@@ -142,7 +142,7 @@ export const FinancialAnalysisView = () => {
                     <div style={{ backgroundColor: 'white', padding: '24px', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                             <h3 style={{ fontSize: '18px', fontWeight: 'bold', color: '#333', margin: 0 }}>Contas a Pagar</h3>
-                            <span style={{ fontSize: '12px', color: '#6200EE', fontWeight: 'bold', cursor: 'pointer' }}>Ver todas</span>
+                            <span style={{ fontSize: '12px', color: '#5B2A86', fontWeight: 'bold', cursor: 'pointer' }}>Ver todas</span>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', maxHeight: '400px', overflowY: 'auto' }}>
                             {accountsPayable.length === 0 ? (
@@ -236,7 +236,7 @@ export const FinancialAnalysisView = () => {
 
                             <button
                                 onClick={handleAddExpense}
-                                style={{ backgroundColor: '#6200EE', color: 'white', border: 'none', padding: '12px', borderRadius: '4px', marginTop: '10px', cursor: 'pointer', fontWeight: 'bold' }}>
+                                style={{ backgroundColor: '#5B2A86', color: 'white', border: 'none', padding: '12px', borderRadius: '4px', marginTop: '10px', cursor: 'pointer', fontWeight: 'bold' }}>
                                 Salvar Despesa
                             </button>
                         </div>

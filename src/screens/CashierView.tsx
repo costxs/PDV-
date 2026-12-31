@@ -179,7 +179,7 @@ export const CashierView: React.FC<any> = ({ theme }) => {
                                     onClick={() => setSelectedShift(null)}
                                     style={{
                                         padding: '5px 12px', borderRadius: '15px', border: '1px solid #DDD', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold',
-                                        background: selectedShift === null ? '#6200EE' : 'white',
+                                        background: selectedShift === null ? '#5B2A86' : 'white',
                                         color: selectedShift === null ? 'white' : '#666'
                                     }}
                                 >
@@ -191,7 +191,7 @@ export const CashierView: React.FC<any> = ({ theme }) => {
                                         onClick={() => setSelectedShift(s)}
                                         style={{
                                             padding: '5px 12px', borderRadius: '15px', border: '1px solid #DDD', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold',
-                                            background: selectedShift?.id === s.id ? '#6200EE' : 'white',
+                                            background: selectedShift?.id === s.id ? '#5B2A86' : 'white',
                                             color: selectedShift?.id === s.id ? 'white' : '#666'
                                         }}
                                     >
@@ -245,7 +245,7 @@ export const CashierView: React.FC<any> = ({ theme }) => {
                             style={{
                                 backgroundColor: theme.primary, color: 'white', border: 'none', padding: '14px 35px',
                                 borderRadius: '30px', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '16px',
-                                boxShadow: '0 4px 15px rgba(98, 0, 238, 0.3)'
+                                boxShadow: '0 4px 15px rgba(91, 42, 134, 0.3)'
                             }}
                         >
                             <Plus size={22} />
