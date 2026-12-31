@@ -3,7 +3,7 @@ import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend
 } from 'recharts';
 import {
-    TrendingUp, TrendingDown, DollarSign, AlertCircle, FileText, Calendar, ArrowUpRight, ArrowDownRight, Plus, X
+    TrendingUp, TrendingDown, DollarSign, AlertCircle, FileText, Calendar, Plus, X
 } from 'lucide-react';
 import { API_URL } from '../config';
 
@@ -42,6 +42,27 @@ export const FinancialAnalysisView = () => {
         }
     };
 
+    // CSV com ponto e vírgula e vírgula decimal: abre direto no Excel em português.
+    const exportReport = () => {
+        const cell = (value: unknown) => {
+            if (typeof value === 'number') return value.toFixed(2).replace('.', ',');
+            const text = String(value ?? '');
+            // Aspas simples na frente impede o Excel de executar texto que começa como fórmula.
+            return `"${(/^[=+\-@]/.test(text) && !/^\(/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+        };
+        const rows: unknown[][] = [
+            ['DRE'], ['Item', 'Valor (R$)'], ...dreData.map((d: any) => [String(d.label).replace(/^= /, ''), d.value]), [],
+            ['Evolução mensal'], ['Mês', 'Receita', 'Despesas', 'Lucro'], ...evolutionData.map((e: any) => [e.name, e.receita, e.despesas, e.lucro]), [],
+            ['Contas a pagar'], ['Descrição', 'Vencimento', 'Valor (R$)'], ...accountsPayable.map((a: any) => [a.description, new Date(a.dueDate).toLocaleDateString('pt-BR', { timeZone: 'UTC' }), a.amount]),
+        ];
+        const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `salvia-financeiro-${new Date().toLocaleDateString('sv-SE')}.csv`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
     const handleAddExpense = async () => {
         if (!newExpense.description || !newExpense.amount || !newExpense.dueDate) return;
 
@@ -72,17 +93,17 @@ export const FinancialAnalysisView = () => {
                     <button onClick={fetchData} style={{ backgroundColor: 'white', border: '1px solid #DDD', padding: '8px 16px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
                         <Calendar size={16} /> Atualizar
                     </button>
-                    <button style={{ backgroundColor: '#5B2A86', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' }}>
-                        <FileText size={16} /> Exportar Relatório
+                    <button onClick={exportReport} style={{ backgroundColor: '#5B2A86', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' }}>
+                        <FileText size={16} /> Exportar planilha
                     </button>
                 </div>
             </div>
 
             {/* KPI Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px' }}>
-                <KPICard title="Receita Líquida" value={kpiData.revenue} icon={<TrendingUp size={24} color="#4CAF50" />} color="#4CAF50" trend="+5.2%" />
-                <KPICard title="Despesas Totais" value={kpiData.expenses} icon={<TrendingDown size={24} color="#F44336" />} color="#F44336" trend="-1.8%" />
-                <KPICard title="Lucro Líquido" value={kpiData.profit} icon={<DollarSign size={24} color="#2196F3" />} color="#2196F3" trend="+12.5%" />
+                <KPICard title="Receita Líquida" value={kpiData.revenue} icon={<TrendingUp size={24} color="#4CAF50" />} color="#4CAF50" />
+                <KPICard title="Despesas Totais" value={kpiData.expenses} icon={<TrendingDown size={24} color="#F44336" />} color="#F44336" />
+                <KPICard title="Lucro Líquido" value={kpiData.profit} icon={<DollarSign size={24} color="#2196F3" />} color="#2196F3" />
                 <KPICard title="Margem de Lucro" value={`${kpiData.margin}%`} icon={<AlertCircle size={24} color="#FF9800" />} color="#FF9800" isPercent />
             </div>
 
@@ -142,7 +163,6 @@ export const FinancialAnalysisView = () => {
                     <div style={{ backgroundColor: 'white', padding: '24px', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                             <h3 style={{ fontSize: '18px', fontWeight: 'bold', color: '#333', margin: 0 }}>Contas a Pagar</h3>
-                            <span style={{ fontSize: '12px', color: '#5B2A86', fontWeight: 'bold', cursor: 'pointer' }}>Ver todas</span>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', maxHeight: '400px', overflowY: 'auto' }}>
                             {accountsPayable.length === 0 ? (
@@ -151,7 +171,7 @@ export const FinancialAnalysisView = () => {
                                 <div key={acc.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px', backgroundColor: '#FAFAFA', borderRadius: '6px', borderLeft: '4px solid #FF9800' }}>
                                     <div>
                                         <div style={{ fontWeight: '600', color: '#333', fontSize: '14px' }}>{acc.description}</div>
-                                        <div style={{ fontSize: '12px', color: '#757575' }}>Vence em {new Date(acc.dueDate).toLocaleDateString('pt-BR')}</div>
+                                        <div style={{ fontSize: '12px', color: '#757575' }}>Vence em {new Date(acc.dueDate).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</div>
                                     </div>
                                     <div style={{ fontWeight: 'bold', color: '#333' }}>R$ {acc.amount.toFixed(2)}</div>
                                 </div>
@@ -248,7 +268,7 @@ export const FinancialAnalysisView = () => {
     );
 };
 
-const KPICard = ({ title, value, icon, color, trend, isPercent }: any) => (
+const KPICard = ({ title, value, icon, color, isPercent }: any) => (
     <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <span style={{ color: '#757575', fontSize: '13px', fontWeight: '600', textTransform: 'uppercase' }}>{title}</span>
@@ -261,12 +281,5 @@ const KPICard = ({ title, value, icon, color, trend, isPercent }: any) => (
                 {isPercent ? value : `R$ ${Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
             </span>
         </div>
-        {trend && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: trend.startsWith('+') ? '#4CAF50' : '#F44336' }}>
-                {trend.startsWith('+') ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-                <span style={{ fontWeight: 'bold' }}>{trend}</span>
-                <span style={{ color: '#999', fontWeight: 'normal' }}>vs mês anterior</span>
-            </div>
-        )}
     </div>
 );

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Utensils, BarChart3, Calculator, Search, Receipt,
-  Package, User, Truck, FileText, DollarSign,
-  Monitor, Smartphone, Settings, Bell, ChevronRight,
-  TrendingUp, Users, Filter, Calendar, ChevronDown, ExternalLink, Plus, X, Trash2, CheckSquare, Edit, Lock, Printer, Minus, UserPlus, LogOut
+  Utensils, Search, 
+  Truck, 
+  Smartphone, ChevronRight,
+  TrendingUp, Users, ExternalLink, Plus, X, Trash2, CheckSquare, Edit, Lock, Printer, Minus, UserPlus 
 } from 'lucide-react';
 import { onServerEvent } from '../lib/events';
 import { CashierView } from './CashierView';
@@ -19,7 +19,7 @@ import { printOrder, generateReceiptHtml, generateReceiptText, generateKitchenHT
 import { Order, OrderItem } from '../types';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { AnimatedLogo } from '../components/AnimatedLogo';
-import Dock from '../components/Dock';
+import { useAlertStore } from '../store/useAlertStore';
 import { toast } from 'sonner';
 import { getRidParam } from '../utils/auth';
 import { API_URL } from '../config';
@@ -82,7 +82,6 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
   const [activeTopTab, setActiveTopTab] = useState('pdv'); // 'pdv' = Mesas, 'dash' = Vendas
 
   // Controle Mesas
-  const [activeSubTab, setActiveSubTab] = useState('Mesas');
   const [activeZone, setActiveZone] = useState<ZoneType>('Salão Principal');
   const [selectedTable, setSelectedTable] = useState<number | null>(null);
 
@@ -104,6 +103,8 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
   const [waiterNames, setWaiterNames] = useState<Record<string, string>>({});
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUserName, setCurrentUserName] = useState<string>('');
+  const [cashierOpen, setCashierOpen] = useState<boolean | null>(null); // null = ainda não consultado
+  const { showConfirm, showAlert } = useAlertStore();
 
   const currentOrders = selectedTable ? openOrders.filter((o: any) => o.tableNum === selectedTable) : [];
   const isLocked = mode === 'waiter' && currentOrders.length > 0 && currentOrders[0].waiterId && currentOrders[0].waiterId !== currentUserId;
@@ -129,39 +130,17 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
     }
   };
 
-  let topMenuItems: any[] = [];
+  // Só entra aqui o que tem tela própria e funciona.
+  const MENU = {
+    pdv: 'Mesas', dash: 'Vendas', cash: 'Caixa', products: 'Produtos', kitchen: 'Cozinha',
+    reports: 'Relatórios', calc: 'Financeiro', settings: 'Ajustes',
+  };
+  const allowed: (keyof typeof MENU)[] =
+    mode === 'admin' ? ['pdv', 'dash', 'cash', 'products', 'kitchen', 'reports', 'calc', 'settings']
+      : mode === 'cashier' ? ['pdv', 'dash', 'cash']
+        : ['pdv'];
+  const readyCount = openOrders.filter((o: any) => o.kitchenStatus === 'READY').length;
 
-  if (mode === 'admin') {
-    topMenuItems = [
-      { id: 'pdv', icon: <Utensils size={28} />, label: 'PDV' },
-      { id: 'dash', icon: <BarChart3 size={24} />, label: 'Dashboard' },
-      { id: 'calc', icon: <Calculator size={24} />, label: 'Calc' },
-      { id: 'search', icon: <Search size={24} />, label: 'Preço' },
-      { id: 'orders', icon: <Receipt size={24} />, label: 'Notas' },
-      { id: 'products', icon: <Package size={24} />, label: 'Produtos' },
-      { id: 'customers', icon: <User size={24} />, label: 'Clientes' },
-      { id: 'reports', icon: <FileText size={24} />, label: 'Relat.' },
-      { id: 'cash', icon: <DollarSign size={24} />, label: 'Caixa' },
-      { id: 'kitchen', icon: <Monitor size={24} />, label: 'Cozinha' },
-      { id: 'app', icon: <Smartphone size={24} />, label: 'App' },
-      { id: 'settings', icon: <Settings size={24} />, label: 'Config' },
-    ];
-  } else if (mode === 'waiter') {
-    topMenuItems = [
-      { id: 'pdv', icon: <Utensils size={28} />, label: 'PDV' },
-    ];
-  } else if (mode === 'cashier') {
-    topMenuItems = [
-      { id: 'pdv', icon: <Utensils size={28} />, label: 'PDV' },
-      { id: 'cash', icon: <DollarSign size={24} />, label: 'Caixa' },
-      { id: 'orders', icon: <Receipt size={24} />, label: 'Notas' },
-    ];
-  } else {
-    // Default / customer
-    topMenuItems = [
-      { id: 'pdv', icon: <Utensils size={28} />, label: 'PDV' },
-    ];
-  }
   // --- CARREGAMENTO E REALTIME ---
   useEffect(() => {
     loadData();
@@ -229,7 +208,10 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
 
       const resOrders = await fetch(`${API_URL}/orders/open${rid}&t=${Date.now()}`.replace('&t=', rid ? '&t=' : '?t='));
       const dataOrders = await resOrders.json();
-      setOpenOrders(dataOrders);
+      if (Array.isArray(dataOrders)) setOpenOrders(dataOrders);
+
+      const resCashier = await fetch(`${API_URL}/cashier/status${rid}`);
+      if (resCashier.ok) setCashierOpen(!!(await resCashier.json()));
     } catch (error) {
       console.error("Erro ao carregar dados", error);
     }
@@ -245,7 +227,10 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
     if (tableOrders.length > 0) {
       const formattedCart = tableOrders.flatMap((o: any) => o.items.map((item: any) => ({
         ...item.product,
+        price: item.price, // Preço do lançamento, não o atual do cardápio
         quantity: item.quantity,
+        observation: item.observation,
+        orderItemId: item.id,
         tempId: Math.random(),
         saved: true
       })));
@@ -290,6 +275,30 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
   const removeFromCart = (tempId: number) => {
     setCart(cart.filter(item => item.tempId !== tempId));
     setHasUnsavedItems(true);
+  };
+
+  const discardNewItems = () => {
+    setCart(cart.filter(item => item.saved));
+    setHasUnsavedItems(false);
+  };
+
+  // Item já lançado: o servidor tira uma unidade por vez e corrige o total.
+  const cancelSentItem = (item: any) => {
+    showConfirm(`Retirar 1x ${item.name} da mesa ${selectedTable}? A cozinha não é avisada pela impressora.`, async () => {
+      try {
+        const res = await fetch(`${API_URL}/orders/items/${item.orderItemId}`, { method: 'DELETE' });
+        if (!res.ok) {
+          const data = await res.json().catch(() => null);
+          showAlert(data?.error || 'Não foi possível retirar o item.');
+          return;
+        }
+        setCart(current => current.flatMap(i => i.tempId !== item.tempId ? [i] : i.quantity > 1 ? [{ ...i, quantity: i.quantity - 1 }] : []));
+        toast.success(`1x ${item.name} retirado da mesa.`);
+        loadData();
+      } catch {
+        showAlert('Sem conexão com o servidor. O item não foi retirado.');
+      }
+    });
   };
 
   const updateQuantity = (tempId: number, delta: number) => {
@@ -561,49 +570,42 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
         <div style={{ width: '200px', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid #EEEEEE', background: theme.surface }}>
           <AnimatedLogo />
         </div>
-        <div style={{ display: 'flex', flex: 1, height: '100%', overflowX: 'auto', alignItems: 'center', paddingLeft: '10px' }}>
-          <Dock
-            items={topMenuItems.map((item) => {
-              const hasNotification = item.id === 'kitchen' && openOrders.some((o: any) => o.kitchenStatus === 'READY');
-              return {
-                icon: (
-                  <div style={{ position: 'relative' }}>
-                    {item.icon}
-                    {hasNotification && (
-                      <span style={{ position: 'absolute', top: -5, right: -5, width: 8, height: 8, backgroundColor: '#FF5252', borderRadius: '50%' }} />
-                    )}
-                  </div>
-                ),
-                label: item.label,
-                onClick: () => setActiveTopTab(item.id)
-              };
-            })}
-            activeItem={topMenuItems.find(i => i.id === activeTopTab)?.label}
-            panelHeight={60}
-            baseItemSize={45}
-            magnification={70}
-          />
-        </div>
-        <div style={{ padding: '0 20px', display: 'flex', alignItems: 'center', gap: '20px', borderLeft: '1px solid #EEEEEE' }}>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '11px', color: theme.primary, fontWeight: 'bold' }}>{currentUserName || 'Logado'}</div>
-          </div>
-          <div style={{ position: 'relative', cursor: 'pointer' }}>
-            <Bell size={20} color={theme.iconGray} />
-            <span style={{ position: 'absolute', top: 0, right: 0, width: 8, height: 8, backgroundColor: theme.primary, borderRadius: '50%' }} />
-          </div>
+        <nav aria-label="Menu principal" style={{ display: 'flex', flex: 1, minWidth: 0, overflowX: 'auto', alignItems: 'center', gap: '2px', padding: '0 10px' }}>
+          {allowed.map((id) => {
+            const active = activeTopTab === id;
+            return (
+              <button
+                key={id} type="button" onClick={() => setActiveTopTab(id)} aria-current={active ? 'page' : undefined}
+                style={{ flex: 'none', height: '44px', padding: '0 clamp(8px, 1.1vw, 15px)', border: 'none', borderRadius: '16px 4px 16px 4px', backgroundColor: active ? '#E0D3F0' : 'transparent', color: '#2A1440', fontSize: 'clamp(14px, 1.22vw, 16px)', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+              >
+                {MENU[id]}
+                {id === 'kitchen' && readyCount > 0 && (
+                  <span title={`${readyCount} pronto(s) para servir`} style={{ backgroundColor: '#557550', color: 'white', fontSize: '13px', fontWeight: 700, padding: '1px 8px', borderRadius: '8px 2px 8px 2px' }}>{readyCount}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+        <div style={{ flex: 'none', padding: '0 20px 0 8px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          {cashierOpen !== null && (
+            <button
+              type="button" disabled={!allowed.includes('cash')} onClick={() => setActiveTopTab('cash')}
+              style={{ height: '38px', padding: '0 14px', border: 'none', borderRadius: '14px 4px 14px 4px', backgroundColor: cashierOpen ? '#C9D8C3' : '#F6D9D6', color: cashierOpen ? '#2F4A2B' : '#8C1D18', fontSize: '15px', fontWeight: 600, whiteSpace: 'nowrap', cursor: allowed.includes('cash') ? 'pointer' : 'default' }}
+            >
+              {cashierOpen ? 'Caixa aberto' : 'Caixa fechado'}
+            </button>
+          )}
+          <span style={{ fontSize: '15px', fontWeight: 600, color: '#4A3560', whiteSpace: 'nowrap' }}>{currentUserName || 'Logado'}</span>
           <button
+            type="button"
             onClick={() => {
               localStorage.removeItem('pdv_user');
               localStorage.removeItem('pdv_token');
               window.location.reload();
             }}
-            title="Sair (Logout)"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.iconGray, display: 'flex', alignItems: 'center', transition: 'color 0.2s' }}
-            onMouseEnter={e => e.currentTarget.style.color = '#FF5252'}
-            onMouseLeave={e => e.currentTarget.style.color = theme.iconGray}
+            style={{ height: '38px', padding: '0 14px', background: 'none', border: '1px solid #CFC3DE', borderRadius: '14px 4px 14px 4px', cursor: 'pointer', color: '#2A1440', fontSize: '15px', fontWeight: 600 }}
           >
-            <LogOut size={20} />
+            Sair
           </button>
         </div>
       </header>
@@ -613,25 +615,20 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
       {activeTopTab === 'pdv' ? (
         // === VIEW 1: MESAS (PDV) ===
         <>
-          <div style={{ backgroundColor: '#FFFFFF', borderBottom: '1px solid #DDD3E8', padding: '0 24px', height: '48px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', height: '100%' }}>
-              <DarkTab label="Mesas" active={activeSubTab === 'Mesas'} onClick={() => setActiveSubTab('Mesas')} theme={theme} />
-              <DarkTab label="Balcão" active={activeSubTab === 'Balcão'} onClick={() => setActiveSubTab('Balcão')} theme={theme} />
-              <DarkTab label="Delivery" active={activeSubTab === 'Delivery'} onClick={() => setActiveSubTab('Delivery')} theme={theme} />
-            </div>
-            <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-              <StatusLegend color={theme.status.free} label="Livre" />
-              <StatusLegend color={theme.status.occupied} label="Ocupada" />
-              <StatusLegend color={theme.status.billing} label="Pagando" />
-            </div>
-          </div>
-
           <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
             <main style={{ flex: 1, padding: '24px', overflowY: 'auto', backgroundColor: '#F4F1F9' }}>
+              <div style={{ marginBottom: '18px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px 24px' }}>
+                <h1 style={{ margin: 0, fontSize: '34px', lineHeight: 1, color: '#2A1440' }}>{activeZone}</h1>
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                  <StatusLegend color={theme.status.free} label="Livre" />
+                  <StatusLegend color={theme.status.occupied} label="Ocupada" />
+                  <StatusLegend color={theme.status.billing} label="Pagando" />
+                </div>
+              </div>
               <div style={{ marginBottom: '20px', display: 'flex', gap: '10px' }}>
                 <ZonePill label="Salão Principal" active={activeZone === 'Salão Principal'} count={getOccupiedCount('Salão Principal')} onClick={() => setActiveZone('Salão Principal')} theme={theme} />
                 <ZonePill label="Área Externa" active={activeZone === 'Área Externa'} count={getOccupiedCount('Área Externa')} onClick={() => setActiveZone('Área Externa')} theme={theme} />
-                <ZonePill label="Frente" active={activeZone === 'Frente'} onClick={() => setActiveZone('Frente')} theme={theme} />
+                <ZonePill label="Frente" active={activeZone === 'Frente'} count={getOccupiedCount('Frente')} onClick={() => setActiveZone('Frente')} theme={theme} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '16px' }}>
                 {filteredTables.map((table) => (
@@ -648,7 +645,9 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                     <div>
                       <h2 style={{ fontSize: '34px', lineHeight: 1, margin: '0 0 6px 0', color: '#5B2A86' }}>Mesa {selectedTable}</h2>
                       <div style={{ fontSize: '13px', color: '#5F5170' }}>
-                        1 pessoas, {new Date().toLocaleDateString('pt-BR')} {new Date().toLocaleTimeString('pt-BR')}
+                        {currentOrders[0]
+                          ? `${waiterNames[currentOrders[0].waiterId] || currentOrders[0].clientName || 'Atendente'}, aberta às ${new Date(currentOrders[0].createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                          : 'Livre'}
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -735,7 +734,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                           {/* Bottom Row: Controls */}
                           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 1fr', alignItems: 'center' }}>
                             <div style={{ fontSize: '12px', color: '#5F5170' }}>
-                              {item.saved ? 'Enviado' : 'Novo'}
+                              {item.saved ? 'Enviado' : 'Novo'}{item.observation ? `, ${item.observation}` : ''}
                             </div>
 
                             {/* Quantity Controls */}
@@ -758,11 +757,16 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                             </div>
 
                             <div style={{ textAlign: 'right' }}>
-                              {!item.saved && (
-                                <button onClick={() => removeFromCart(item.tempId)} style={{
-                                  background: 'transparent', border: '1px solid #C62828', borderRadius: '6px', width: '28px', height: '28px',
-                                  color: '#C62828', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
-                                }}><Trash2 size={14} /></button>
+                              {(!item.saved || (item.orderItemId && !isLocked)) && (
+                                <button
+                                  type="button"
+                                  onClick={() => item.saved ? cancelSentItem(item) : removeFromCart(item.tempId)}
+                                  aria-label={item.saved ? `Retirar ${item.name}` : `Remover ${item.name}`}
+                                  title={item.saved ? 'Retirar uma unidade já lançada' : 'Remover'}
+                                  style={{
+                                    background: 'transparent', border: '1px solid #C62828', borderRadius: '6px', width: '30px', height: '30px',
+                                    color: '#C62828', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
+                                  }}><Trash2 size={14} /></button>
                               )}
                             </div>
                           </div>
@@ -795,10 +799,10 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                     {/* Actions */}
                     {hasUnsavedItems ? (
                       <div style={{ display: 'flex', gap: '15px' }}>
-                        <button style={{
+                        <button type="button" onClick={discardNewItems} style={{
                           flex: 1, height: '50px', backgroundColor: '#F4F1F9', border: '1px solid #DDD3E8', borderRadius: '16px 4px 16px 4px',
                           color: '#5B2A86', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px'
-                        }}>Cancelar</button>
+                        }}>Descartar novos</button>
                         <button onClick={handleConfirmOrder} style={{
                           flex: 1, height: '50px', backgroundColor: '#5B2A86', border: 'none', borderRadius: '16px 4px 16px 4px',
                           color: 'white', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px'
@@ -806,10 +810,6 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                       </div>
                     ) : (
                       <div style={{ display: 'flex', gap: '15px' }}>
-                        <button style={{
-                          width: '50px', height: '50px', backgroundColor: '#F4F1F9', border: '1px solid #DDD3E8', borderRadius: '16px 4px 16px 4px',
-                          color: '#5B2A86', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
-                        }}>%</button>
                         <button
                           onClick={() => !isLocked && handleCloseTable()}
                           disabled={isLocked}
@@ -940,13 +940,11 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
         <FinancialAnalysisView />
       ) : activeTopTab === 'settings' ? (
         <SettingsView />
-      ) : activeTopTab === 'orders' ? (
-        <DashboardRouter theme={theme} defaultModule="sales" />
-      ) : activeTopTab === 'cash' ? (
-        <DashboardRouter theme={theme} defaultModule="cashier" />
+            ) : activeTopTab === 'cash' ? (
+        <DashboardRouter key="cash" theme={theme} defaultModule="cashier" />
       ) : (
         // === VIEW 2: HISTÓRICO DE VENDAS (NOVA TELA) ===
-        <DashboardRouter theme={theme} defaultModule="sales" />
+        <DashboardRouter key="sales" theme={theme} defaultModule="sales" />
       )}
 
       {/* --- MODAL DE IMPRESSORAS --- */}
@@ -1030,7 +1028,6 @@ const DashboardRouter = ({ theme, defaultModule = 'sales' }: { theme: any, defau
             isActive={activeModule === 'cashier'}
           />
 
-          <DashboardPillTab label="Movimentação" isActive={false} onClick={() => { }} theme={theme} />
           <DashboardPillTab
             label="Gorjetas"
             isActive={activeModule === 'tips'}
@@ -1040,24 +1037,6 @@ const DashboardRouter = ({ theme, defaultModule = 'sales' }: { theme: any, defau
 
         </div>
 
-        {/* Lado Direito: Ações Globais */}
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button style={{
-            backgroundColor: 'white',
-            color: theme.textMain,
-            border: '1px solid #DDD',
-            padding: '10px 20px',
-            borderRadius: '16px 4px 16px 4px',
-            cursor: 'pointer',
-            fontSize: '13px',
-            fontWeight: '600',
-            display: 'flex', alignItems: 'center', gap: '8px',
-            boxShadow: '0 2px 5px rgba(0,0,0,0.05)'
-          }}>
-            Fechar o caixa atual
-            <ExternalLink size={16} color={theme.primary} />
-          </button>
-        </div>
       </div>
 
       {/* CONTEÚDO DO MÓDULO */}
@@ -1225,9 +1204,19 @@ const DashboardPillTab = ({ label, isActive, onClick, badge, theme }: any) => (
 
 
 
+// Horário dentro da jornada. Aceita turnos que passam da meia-noite (ex.: 18:00 às 02:00).
+const inShift = (createdAt: string, start: string, end: string) => {
+  const minutes = (value: string) => { const [h, m] = value.split(':').map(Number); return h * 60 + m; };
+  const date = new Date(createdAt);
+  const now = date.getHours() * 60 + date.getMinutes();
+  const first = minutes(start), last = minutes(end);
+  return first <= last ? now >= first && now <= last : now >= first || now <= last;
+};
+
 // --- VIEW DE VENDAS (Atualizada com dados reais) ---
 const SalesView = ({ theme }: any) => {
-  const [sales, setSales] = useState<any[]>([]);
+  const [loadedSales, setLoadedSales] = useState<any[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'done'>('all');
   const [selectedSale, setSelectedSale] = useState<any>(null);
   const [shifts, setShifts] = useState<any[]>([]);
   const [selectedShift, setSelectedShift] = useState<any>(null);
@@ -1240,7 +1229,7 @@ const SalesView = ({ theme }: any) => {
     fetchSales();
     const interval = setInterval(fetchSales, 5000); // Atualiza a cada 5s
     return () => clearInterval(interval);
-  }, [selectedShift]);
+  }, []);
 
   const fetchShifts = async () => {
     try {
@@ -1256,10 +1245,9 @@ const SalesView = ({ theme }: any) => {
   const fetchSales = async () => {
     try {
       const rid = getRidParam();
-      const shiftParams = selectedShift ? `&start=${selectedShift.startTime}&end=${selectedShift.endTime}` : '';
       const [cashierRes, salesRes] = await Promise.all([
         fetch(`${API_URL}/cashier/status${rid}`),
-        fetch(`${API_URL}/cashier/active-sales${rid}${shiftParams}`),
+        fetch(`${API_URL}/cashier/active-sales${rid}`),
       ]);
       if (!cashierRes.ok || !salesRes.ok) throw new Error('Resposta inválida da API');
       const openCashier = await cashierRes.json();
@@ -1274,7 +1262,7 @@ const SalesView = ({ theme }: any) => {
         const lastClosing = Math.max(0, ...closed.map((c) => (c.closedAt ? new Date(c.closedAt).getTime() : 0)));
         data = data.filter((s) => new Date(s.createdAt).getTime() > lastClosing);
       }
-      setSales(data);
+      setLoadedSales(data);
     } catch (error) {
       console.error("Erro ao buscar vendas", error);
     }
@@ -1285,6 +1273,10 @@ const SalesView = ({ theme }: any) => {
     return items.map(i => `${i.quantity}x ${i.product?.name}`).join(', ');
   };
 
+  const sales = loadedSales.filter((s) =>
+    (statusFilter === 'all' || (s.status === 'PENDENTE') === (statusFilter === 'open')) &&
+    (!selectedShift || inShift(s.createdAt, selectedShift.startTime, selectedShift.endTime))
+  );
   const totalSales = sales.reduce((acc, s) => acc + s.total, 0);
   const totalItems = sales.reduce((acc, s) => acc + (s.items?.length || 0), 0);
 
@@ -1337,9 +1329,12 @@ const SalesView = ({ theme }: any) => {
       {/* Filtros */}
       <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', border: '1px solid #EEE', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <FilterButton icon={<Calendar size={18} />} label="Hoje" isActive />
-          <FilterSelect label="Status da Venda" />
-          <FilterSelect label="Tipo de venda" />
+          <label htmlFor="sale-status" style={{ fontSize: '14px', color: '#4A3560', fontWeight: 600 }}>Situação</label>
+          <select id="sale-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} style={{ height: '40px', padding: '0 12px', border: '1px solid #8D7BA3', borderRadius: '14px 4px 14px 4px', backgroundColor: 'white', color: '#2A1440', fontSize: '15px' }}>
+            <option value="all">Todas</option>
+            <option value="open">Em andamento</option>
+            <option value="done">Finalizadas</option>
+          </select>
         </div>
 
         {/* SELETOR DE JORNADA */}
@@ -1391,7 +1386,7 @@ const SalesView = ({ theme }: any) => {
         </div>
         <div style={{ overflowY: 'auto', flex: 1 }}>
           {sales.length === 0 ? (
-            <div style={{ padding: '40px', textAlign: 'center', color: '#999' }}>Nenhuma venda neste caixa ainda.</div>
+            <div style={{ padding: '40px', textAlign: 'center', color: '#999' }}>{loadedSales.length ? 'Nenhuma venda com esses filtros.' : 'Nenhuma venda neste caixa ainda.'}</div>
           ) : (
             sales.map((sale) => (
               <div
@@ -1497,25 +1492,7 @@ const SummaryItem = ({ label, value, isBold }: any) => (
   </div>
 );
 
-const FilterButton = ({ icon, label }: any) => (
-  <button style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', border: '1px solid #DDD', backgroundColor: 'white', borderRadius: '4px', cursor: 'pointer', color: '#444' }}>
-    {icon}
-    <span style={{ fontSize: '13px' }}>{label}</span>
-  </button>
-);
-
-const FilterSelect = ({ label }: any) => (
-  <button style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', border: '1px solid #DDD', backgroundColor: '#FAFAFA', borderRadius: '4px', cursor: 'pointer', color: '#444' }}>
-    <Filter size={14} color="#888" />
-    <span style={{ fontSize: '13px' }}>{label}</span>
-    <ChevronDown size={14} color="#888" />
-  </button>
-);
-
 // (Componentes da tela anterior mantidos)
-const DarkTab = ({ label, active, onClick }: any) => (
-  <button onClick={onClick} style={{ padding: '0 20px', height: '100%', border: 'none', backgroundColor: 'transparent', color: active ? '#5B2A86' : '#5F5170', fontWeight: active ? '700' : '500', cursor: 'pointer', fontSize: '15px', borderBottom: active ? '3px solid #5B2A86' : '3px solid transparent', transition: 'all 0.2s' }}>{label}</button>
-);
 const ZonePill = ({ label, active, count, onClick }: any) => (
   <button onClick={onClick} style={{ padding: '10px 18px', borderRadius: '16px 4px 16px 4px', border: active ? '1px solid #2A1440' : '1px solid #CFC3DE', backgroundColor: active ? '#2A1440' : 'white', color: active ? 'white' : '#2A1440', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>
     {label}

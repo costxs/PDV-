@@ -4,7 +4,7 @@ import { generatePosBillDataHTML } from '../utils/printer';
 import { useSettingsStore, PrinterConfig } from '../store/useSettingsStore';
 import { useAlertStore } from '../store/useAlertStore';
 import {
-    Utensils, Monitor, Printer, FileText, Users, Lock, Clock, CreditCard, Settings, ChevronRight, Plus, X, Save, Trash2, Sliders, Network, PlusCircle, Edit
+    Printer, FileText, Users, Lock, Clock, CreditCard, Settings, ChevronRight, Plus, X, Save, Trash2, Sliders, Network, PlusCircle, Edit
 } from 'lucide-react';
 import { UsersManagerView } from './UsersManagerView';
 import { API_URL } from '../config';
@@ -13,15 +13,12 @@ export const SettingsView = ({ onClose }: { onClose?: () => void }) => {
     const [activeTab, setActiveTab] = useState('printers'); // Default to printers for dev
 
     const menuItems = [
-        { id: 'kitchens', label: 'Cozinhas', icon: <Utensils size={20} /> },
-        { id: 'cashiers', label: 'Caixas', icon: <Monitor size={20} /> },
         { id: 'printers', label: 'Impressoras', icon: <Printer size={20} /> },
         { id: 'print_options', label: 'Opções de impressão', icon: <FileText size={20} /> },
         { id: 'users', label: 'Usuários', icon: <Users size={20} /> },
         { id: 'access', label: 'Tipos de acesso', icon: <Lock size={20} /> },
         { id: 'shifts', label: 'Jornadas', icon: <Clock size={20} /> },
         { id: 'payments', label: 'Métodos de pagamento', icon: <CreditCard size={20} /> },
-        { id: 'preferences', label: 'Preferências', icon: <Settings size={20} /> },
     ];
 
     return (
@@ -73,9 +70,6 @@ export const SettingsView = ({ onClose }: { onClose?: () => void }) => {
                     {activeTab === 'users' && <UsersManagerView />}
                     {activeTab === 'payments' && <PaymentsSettings />}
                     {activeTab === 'print_options' && <PrintOptionsSettings />}
-                    {['kitchens', 'cashiers', 'preferences'].includes(activeTab) && (
-                        <div style={{ color: '#888', fontStyle: 'italic', padding: '40px' }}>Configurações de {menuItems.find(i => i.id === activeTab)?.label} em breve...</div>
-                    )}
                 </div>
             </div>
         </div>
