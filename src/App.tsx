@@ -60,7 +60,7 @@ function App() {
   if (!session) {
     return (
       <>
-        <Toaster position="top-center" richColors />
+        <Toaster position="bottom-center" toastOptions={{ classNames: { toast: 'sv-toast' } }} />
         <UpdateNotifier />
         <AlertModal />
         <LoginScreen onLoginSuccess={handleLoginSuccess} />
@@ -71,7 +71,7 @@ function App() {
   if (currentView === 'settings') {
     return (
       <SubscriptionGate>
-        <Toaster position="top-center" richColors />
+        <Toaster position="bottom-center" toastOptions={{ classNames: { toast: 'sv-toast' } }} />
         <UpdateNotifier />
         <AlertModal />
         <SettingsView onClose={() => setCurrentView('main')} />
@@ -81,7 +81,7 @@ function App() {
 
   return (
     <SubscriptionGate>
-      <Toaster position="top-center" richColors />
+      <Toaster position="bottom-center" toastOptions={{ classNames: { toast: 'sv-toast' } }} />
       <UpdateNotifier />
       <PrintListener />
       <AlertModal />

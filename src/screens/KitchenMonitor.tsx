@@ -1,170 +1,93 @@
-import React, { useState, useEffect } from 'react';
-import { Clock, CheckCircle, AlertCircle, ChefHat, ArrowRight, Settings } from 'lucide-react';
-import { useAlertStore } from '../store/useAlertStore';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { Notice } from '../components/ui';
+import { SalviaLogo } from '../components/SalviaLogo';
+import { api, useLoad } from '../lib/api';
 
-import { API_URL } from '../config';
-
-interface OrderItem {
+interface KitchenOrder {
     id: number;
-    quantity: number;
-    product: {
-        name: string;
-    };
-}
-
-interface Order {
-    id: number;
-    tableNum: number;
-    clientName: string;
+    tableNum: number | null;
+    clientName: string | null;
     kitchenStatus: 'PENDING' | 'PREPARING' | 'READY' | 'DELIVERED';
     createdAt: string;
-    items: OrderItem[];
+    items: { id: number; quantity: number; observation?: string | null; product: { name: string } }[];
 }
 
-interface KitchenMonitorProps {
-    onOpenSettings?: () => void;
-}
+const LANES = [
+    { id: 'PENDING', title: 'Chegou', look: '', next: 'PREPARING', action: 'Começar a preparar', button: '', empty: 'Nenhum pedido novo.' },
+    { id: 'PREPARING', title: 'Preparando', look: 'now', next: 'READY', action: 'Está pronto', button: 'leaf', empty: 'Nada no fogo agora.' },
+    { id: 'READY', title: 'Pronto', look: 'done', next: 'DELIVERED', action: 'Entregue na mesa', button: 'plain', empty: 'Nenhum prato esperando.' },
+];
+const LATE_MINUTES = 20;
 
-export const KitchenMonitor = ({ onOpenSettings }: KitchenMonitorProps) => {
-    const [orders, setOrders] = useState<Order[]>([]);
-    const { showAlert } = useAlertStore();
-    const [loading, setLoading] = useState(false);
+const waited = (minutes: number) => minutes < 1 ? 'agora' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`;
+
+/** `onOpenSettings` só vem quando o cozinheiro usa a tela sozinha, sem o menu do PDV. */
+export const KitchenMonitor = ({ onOpenSettings }: { onOpenSettings?: () => void }) => {
+    const { data: orders, error, reload } = useLoad<KitchenOrder[]>(() => api('/kitchen/orders'), [], { every: 10000, live: true });
+    const [moving, setMoving] = useState<number | null>(null);
+    const [now, setNow] = useState(Date.now());
 
     useEffect(() => {
-        fetchOrders();
-        const interval = setInterval(fetchOrders, 5000); // Poll every 5s
-        return () => clearInterval(interval);
+        const timer = setInterval(() => setNow(Date.now()), 15000);
+        return () => clearInterval(timer);
     }, []);
 
-    const fetchOrders = async () => {
+    const move = async (id: number, status: string) => {
+        setMoving(id);
         try {
-            const res = await fetch(`${API_URL}/kitchen/orders`);
-            const data = await res.json();
-            setOrders(data);
-        } catch (error) {
-            console.error("Erro ao buscar pedidos da cozinha", error);
+            await api(`/kitchen/orders/${id}/status`, 'PATCH', { status });
+            await reload();
+        } catch (e) {
+            toast.error((e as Error).message);
+        } finally {
+            setMoving(null);
         }
-    };
-
-    const updateStatus = async (id: number, newStatus: string) => {
-        try {
-            await fetch(`${API_URL}/kitchen/orders/${id}/status`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: newStatus })
-            });
-            fetchOrders(); // Refresh immediately
-        } catch (error) {
-            showAlert("Erro ao atualizar status");
-        }
-    };
-
-    const getColumns = () => {
-        return [
-            { id: 'PENDING', label: 'Pendente', color: '#EF5350', icon: <AlertCircle size={20} /> },
-            { id: 'PREPARING', label: 'Em Preparo', color: '#FF9800', icon: <ChefHat size={20} /> },
-            { id: 'READY', label: 'Pronto', color: '#4CAF50', icon: <CheckCircle size={20} /> }
-        ];
-    };
-
-    const formatTime = (dateString: string) => {
-        const date = new Date(dateString);
-        return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    };
-
-    const getElapsedTime = (dateString: string) => {
-        const start = new Date(dateString).getTime();
-        const now = new Date().getTime();
-        const diff = Math.floor((now - start) / 60000); // minutes
-        return `${diff} min`;
     };
 
     return (
-        <div style={{ padding: '20px', height: 'calc(100vh - 70px)', backgroundColor: '#F4F1F9', overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
-            {/* Header Simples */}
-            <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#333' }}>Monitor da Cozinha</h1>
+        <div className="sv-kitchen" style={onOpenSettings ? { height: '100vh' } : undefined}>
+            <div className="sv-head">
+                {onOpenSettings ? <SalviaLogo height={44} /> : <h1>Cozinha</h1>}
                 {onOpenSettings && (
-                    <button
-                        onClick={onOpenSettings}
-                        style={{ padding: '10px', backgroundColor: 'white', borderRadius: '8px', border: '1px solid #ddd', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}
-                    >
-                        <Settings size={20} color="#555" />
-                    </button>
+                    <div className="sv-actions">
+                        <button type="button" className="sv-btn plain" onClick={onOpenSettings}>Ajustes</button>
+                        <button type="button" className="sv-btn plain" onClick={() => { localStorage.removeItem('pdv_user'); localStorage.removeItem('pdv_token'); window.location.reload(); }}>Sair</button>
+                    </div>
                 )}
             </div>
-
-            <div style={{ display: 'flex', gap: '20px', height: '100%', minWidth: '1000px' }}>
-                {getColumns().map(col => (
-                    <div key={col.id} style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#E0E0E0', borderRadius: '8px', overflow: 'hidden' }}>
-                        {/* Header da Coluna */}
-                        <div style={{ padding: '15px', backgroundColor: col.color, color: 'white', display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 'bold', fontSize: '18px' }}>
-                            {col.icon}
-                            {col.label}
-                            <span style={{ marginLeft: 'auto', background: 'rgba(0,0,0,0.2)', padding: '2px 8px', borderRadius: '12px', fontSize: '14px' }}>
-                                {orders.filter(o => o.kitchenStatus === col.id).length}
-                            </span>
-                        </div>
-
-                        {/* Lista de Pedidos */}
-                        <div style={{ flex: 1, padding: '10px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            {orders.filter(o => o.kitchenStatus === col.id).map(order => (
-                                <div key={order.id} style={{ backgroundColor: 'white', borderRadius: '6px', padding: '15px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', borderBottom: '1px solid #EEE', paddingBottom: '10px' }}>
-                                        <div>
-                                            <div style={{ fontWeight: 'bold', fontSize: '18px' }}>Mesa {order.tableNum}</div>
-                                            <div style={{ fontSize: '12px', color: '#666' }}>{order.clientName || 'Cliente'}</div>
-                                        </div>
-                                        <div style={{ textAlign: 'right' }}>
-                                            <div style={{ fontWeight: 'bold', fontSize: '16px', color: '#333' }}>#{order.id}</div>
-                                            <div style={{ fontSize: '12px', color: '#888', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                <Clock size={12} /> {getElapsedTime(order.createdAt)}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div style={{ marginBottom: '15px' }}>
-                                        {order.items.map((item, idx) => (
-                                            <div key={idx} style={{ display: 'flex', gap: '10px', marginBottom: '5px', fontSize: '14px' }}>
-                                                <span style={{ fontWeight: 'bold', color: '#333' }}>{item.quantity}x</span>
-                                                <span style={{ color: '#555' }}>{item.product.name}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-
-                                    {/* Botões de Ação */}
-                                    <div style={{ display: 'flex', gap: '10px' }}>
-                                        {col.id === 'PENDING' && (
-                                            <button
-                                                onClick={() => updateStatus(order.id, 'PREPARING')}
-                                                style={{ flex: 1, padding: '10px', backgroundColor: '#FF9800', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
-                                            >
-                                                Preparar <ArrowRight size={16} />
-                                            </button>
-                                        )}
-                                        {col.id === 'PREPARING' && (
-                                            <button
-                                                onClick={() => updateStatus(order.id, 'READY')}
-                                                style={{ flex: 1, padding: '10px', backgroundColor: '#4CAF50', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
-                                            >
-                                                Pronto <CheckCircle size={16} />
-                                            </button>
-                                        )}
-                                        {col.id === 'READY' && (
-                                            <button
-                                                onClick={() => updateStatus(order.id, 'DELIVERED')}
-                                                style={{ flex: 1, padding: '10px', backgroundColor: '#9E9E9E', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
-                                            >
-                                                Entregar <ArrowRight size={16} />
-                                            </button>
-                                        )}
-                                    </div>
+            {!orders ? <Notice error={error} onRetry={reload}>Carregando os pedidos...</Notice> : (
+                <div className="sv-lanes">
+                    {LANES.map((lane) => {
+                        const list = orders.filter((o) => o.kitchenStatus === lane.id);
+                        return (
+                            <section key={lane.id} className={`sv-lane ${lane.look}`} aria-label={lane.title}>
+                                <h2>{lane.title}<span>{list.length}</span></h2>
+                                <div>
+                                    {list.length === 0 && <p style={{ padding: '20px 8px', color: '#4A3560', fontSize: '16px', textAlign: 'center' }}>{lane.empty}</p>}
+                                    {list.map((order) => {
+                                        const minutes = Math.max(0, Math.floor((now - new Date(order.createdAt).getTime()) / 60000));
+                                        return (
+                                            <article key={order.id} className="sv-ticket">
+                                                <header>
+                                                    <strong>{order.tableNum ? `Mesa ${order.tableNum}` : 'Balcão'}</strong>
+                                                    <span className={`sv-tag ${minutes >= LATE_MINUTES && lane.id !== 'READY' ? 'off' : 'quiet'}`} style={{ fontSize: '16px' }}>{waited(minutes)}</span>
+                                                </header>
+                                                <ul>
+                                                    {order.items.map((item) => (
+                                                        <li key={item.id}><b>{item.quantity}x</b>{item.product.name}{item.observation && <p>{item.observation}</p>}</li>
+                                                    ))}
+                                                </ul>
+                                                <button type="button" className={`sv-btn big wide ${lane.button}`} disabled={moving === order.id} onClick={() => move(order.id, lane.next)}>{lane.action}</button>
+                                            </article>
+                                        );
+                                    })}
                                 </div>
-                            ))}
-                        </div>
-                    </div>
-                ))}
-            </div>
+                            </section>
+                        );
+                    })}
+                </div>
+            )}
         </div>
     );
 };

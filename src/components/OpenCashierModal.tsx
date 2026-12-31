@@ -1,41 +1,33 @@
 import React, { useState } from 'react';
-import { X, DollarSign } from 'lucide-react';
+import { api } from '../lib/api';
+import { Field, Modal, MoneyInput } from './ui';
 
-export const OpenCashierModal = ({ onClose, onConfirm, theme }: any) => {
-    const [val, setVal] = useState('');
+export const OpenCashierModal = ({ onClose, onDone }: { onClose: () => void; onDone: () => void }) => {
+    const [value, setValue] = useState(0);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+
+    const open = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSaving(true);
+        try {
+            const user = JSON.parse(localStorage.getItem('pdv_user') || '{}');
+            await api('/cashier/open', 'POST', { initialVal: value, operator: user.name || user.username || 'Operador' });
+            onDone();
+        } catch (err) {
+            setError((err as Error).message);
+            setSaving(false);
+        }
+    };
 
     return (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-            <div style={{ background: 'white', width: '380px', borderRadius: '12px', padding: '25px', boxShadow: '0 10px 30px rgba(0,0,0,0.2)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
-                    <h3 style={{ margin: 0, color: '#333' }}>Abrir Caixa</h3>
-                    <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
-                </div>
-
-                <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#666', display: 'block', marginBottom: '8px' }}>FUNDO DE TROCO</label>
-                <div style={{ display: 'flex', alignItems: 'center', border: `2px solid ${theme.primary}`, borderRadius: '8px', padding: '0 15px', height: '50px' }}>
-                    <DollarSign size={20} color={theme.primary} />
-                    <input
-                        type="number"
-                        autoFocus
-                        placeholder="0,00"
-                        value={val}
-                        onChange={e => setVal(e.target.value)}
-                        style={{ border: 'none', width: '100%', fontSize: '20px', fontWeight: 'bold', outline: 'none', marginLeft: '10px' }}
-                    />
-                </div>
-
-                <button
-                    onClick={() => onConfirm(val)}
-                    disabled={!val}
-                    style={{
-                        marginTop: '25px', width: '100%', padding: '15px', background: val ? theme.primary : '#CCC',
-                        color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: val ? 'pointer' : 'not-allowed'
-                    }}
-                >
-                    CONFIRMAR ABERTURA
-                </button>
-            </div>
-        </div>
+        <Modal title="Abrir o caixa" onClose={onClose} width={440}>
+            <form className="sv-form" onSubmit={open}>
+                <Field label="Fundo de troco" help="Dinheiro que já está na gaveta. Pode ser zero." error={error}>
+                    <MoneyInput autoFocus className="huge" value={value} onChange={setValue} />
+                </Field>
+                <button type="submit" className="sv-btn big wide" disabled={saving}>{saving ? 'Abrindo...' : 'Abrir o caixa'}</button>
+            </form>
+        </Modal>
     );
 };

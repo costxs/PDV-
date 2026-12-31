@@ -58,3 +58,184 @@
     display: none !important;
   }
 }
+
+/* ---------------------------------------------------------------- identidade Sálvia
+   Flor #5B2A86, Noite #2A1440, Folha #557550, Broto #C9D8C3, Lilás #E0D3F0, Névoa #F4F1F9.
+   Cantos em folha: dois redondos na diagonal, dois quase retos. */
+.sv-page { flex: 1; min-height: 0; overflow-y: auto; padding: 24px; box-sizing: border-box; background: #F4F1F9; color: #2A1440; font-size: 15px; line-height: 1.45; }
+.sv-page h1, .sv-page h2, .sv-page h3, .sv-page p, .sv-modal h2, .sv-modal h3, .sv-modal p { margin: 0; }
+.sv-page h2 { font-size: 24px; line-height: 1.15; }
+.sv-page h3 { font-size: 20px; line-height: 1.2; }
+.sv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; }
+.sv-head h1 { font-size: 34px; line-height: 1; }
+.sv-head p { margin-top: 6px; color: #5F5170; }
+.sv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.sv-card { background: #FFFFFF; border: 1px solid #DDD3E8; border-radius: 28px 6px 28px 6px; padding: 24px; box-sizing: border-box; min-width: 0; }
+.sv-card.flush { padding: 0; overflow: hidden; }
+.sv-card > h2, .sv-card > h3 { margin-bottom: 16px; }
+.sv-grid { display: grid; gap: 20px; align-items: start; }
+
+.sv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; box-sizing: border-box; border: 1px solid #5B2A86; border-radius: 16px 4px 16px 4px; background: #5B2A86; color: #FFFFFF; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color .15s; }
+.sv-btn:hover { background: #4A2170; }
+.sv-btn.plain { background: #FFFFFF; border-color: #8D7BA3; color: #2A1440; }
+.sv-btn.plain:hover { background: #F4F1F9; }
+.sv-btn.danger { background: #FFFFFF; border-color: #C62828; color: #B3231F; }
+.sv-btn.danger:hover { background: #FBEDEC; }
+.sv-btn.leaf { background: #557550; border-color: #557550; }
+.sv-btn.leaf:hover { background: #46613F; }
+.sv-btn.big { min-height: 54px; font-size: 17px; }
+.sv-btn.wide { width: 100%; }
+.sv-btn:disabled { background: #DDD3E8; border-color: #DDD3E8; color: #5F5170; cursor: not-allowed; }
+.sv-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; padding: 0; border: 1px solid transparent; border-radius: 12px 3px 12px 3px; background: transparent; color: #4A3560; cursor: pointer; }
+.sv-icon:hover { background: #EFE8F6; }
+.sv-icon.danger { color: #B3231F; }
+.sv-icon.danger:hover { background: #FBEDEC; }
+.sv-link { padding: 0; border: 0; background: none; color: #5B2A86; font-size: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+:is(.sv-page, .sv-modal, .sv-panel, .sv-kitchen) :is(button, a, input, select, textarea):focus-visible { outline: 3px solid #A98BCB; outline-offset: 2px; }
+
+.sv-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.sv-tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 17px; border: 1px solid #CFC3DE; border-radius: 16px 4px 16px 4px; background: #FFFFFF; color: #2A1440; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sv-tabs button:hover { border-color: #8D7BA3; }
+.sv-tabs button[aria-pressed=true] { background: #2A1440; border-color: #2A1440; color: #FFFFFF; }
+.sv-tabs span { padding: 1px 7px; border-radius: 7px 2px 7px 2px; background: #E0D3F0; color: #2A1440; font-size: 13px; font-weight: 700; }
+
+.sv-field { display: block; }
+.sv-field > span { display: block; margin-bottom: 6px; color: #4A3560; font-size: 14px; font-weight: 600; }
+.sv-field > small { display: block; margin-top: 6px; color: #5F5170; font-size: 13px; }
+.sv-field.bad > small { color: #C62828; }
+.sv-input { display: block; width: 100%; min-height: 46px; padding: 10px 14px; box-sizing: border-box; border: 1px solid #8D7BA3; border-radius: 16px 4px 16px 4px; background: #FFFFFF; color: #2A1440; font-family: inherit; font-size: 16px; }
+.sv-input::placeholder { color: #74667F; }
+.sv-input.huge { font-size: 26px; font-weight: 700; }
+.sv-field.bad .sv-input { border-color: #C62828; }
+.sv-form { display: grid; gap: 16px; }
+.sv-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sv-check { display: flex; align-items: flex-start; gap: 12px; color: #2A1440; font-size: 15px; font-weight: 600; cursor: pointer; }
+.sv-check input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: #5B2A86; cursor: pointer; }
+.sv-check small { display: block; color: #5F5170; font-size: 13px; font-weight: 400; }
+.sv-search { position: relative; }
+.sv-search svg { position: absolute; left: 14px; top: 13px; color: #5F5170; pointer-events: none; }
+.sv-search .sv-input { padding-left: 42px; }
+
+.sv-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.sv-table th { padding: 14px 16px; border-bottom: 1px solid #DDD3E8; color: #5F5170; font-size: 14px; font-weight: 600; text-align: left; white-space: nowrap; }
+.sv-table td { padding: 12px 16px; border-bottom: 1px solid #EFE8F6; vertical-align: middle; }
+.sv-table tr:last-child td { border-bottom: 0; }
+.sv-table :is(th, td):first-child { padding-left: 24px; }
+.sv-table :is(th, td):last-child { padding-right: 24px; }
+.sv-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sv-table .clip { max-width: 0; width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-table tr.open { cursor: pointer; }
+.sv-table tr.open:hover { background: #F9F7FC; }
+
+.sv-tag { display: inline-block; padding: 3px 10px; border-radius: 10px 3px 10px 3px; background: #E0D3F0; color: #2A1440; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.sv-tag.ok { background: #C9D8C3; color: #2F4A2B; }
+.sv-tag.off { background: #F6D9D6; color: #8C1D18; }
+.sv-tag.quiet { background: #F4F1F9; color: #4A3560; }
+.sv-plus { color: #2F4A2B; }
+.sv-minus { color: #8C1D18; }
+.sv-muted { color: #5F5170; }
+.sv-rows > * { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; border-bottom: 1px solid #EFE8F6; }
+.sv-rows > *:last-child { border-bottom: 0; }
+
+.sv-grid.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .sv-grid.pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* Avisos rápidos: embaixo, para não cobrir o menu. */
+[data-sonner-toaster] [data-sonner-toast][data-styled].sv-toast { border: 0; border-radius: 20px 5px 20px 5px; background: #2A1440; color: #FFFFFF; font-family: 'Figtree', sans-serif; font-size: 16px; font-weight: 600; }
+[data-sonner-toaster] [data-sonner-toast][data-styled].sv-toast [data-icon] { color: #A9C49F; }
+[data-sonner-toaster] [data-sonner-toast][data-styled].sv-toast[data-type=error] { background: #8C1D18; }
+[data-sonner-toaster] [data-sonner-toast][data-styled].sv-toast[data-type=error] [data-icon] { color: #FFFFFF; }
+[data-sonner-toaster] [data-sonner-toast][data-styled].sv-toast [data-description] { color: #EBDFF7; font-weight: 400; }
+[data-sonner-toaster] [data-sonner-toast][data-styled].sv-toast [data-button] { height: 36px; padding: 0 14px; border-radius: 12px 3px 12px 3px; background: #FFFFFF; color: #2A1440; font-size: 14px; font-weight: 700; }
+[data-sonner-toaster] [data-sonner-toast][data-styled].sv-toast [data-cancel] { background: transparent; color: #FFFFFF; }
+
+/* Números do topo: o principal no roxo, os outros ao lado. */
+.sv-numbers { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); margin-bottom: 20px; border: 1px solid #DDD3E8; border-radius: 28px 6px 28px 6px; background: #FFFFFF; overflow: hidden; }
+.sv-numbers > div { padding: 20px 24px; border-left: 1px solid #EFE8F6; }
+.sv-numbers > div:first-child { border-left: 0; background: #5B2A86; color: #FFFFFF; }
+.sv-numbers span { display: block; color: #5F5170; font-size: 15px; }
+.sv-numbers > div:first-child span { color: #EBDFF7; }
+.sv-numbers strong { display: block; margin-top: 2px; font-size: 26px; line-height: 1.2; font-weight: 700; white-space: nowrap; }
+.sv-numbers > div:first-child strong { font-size: 34px; }
+
+.sv-notice { padding: 44px 24px; text-align: center; color: #5F5170; }
+.sv-notice p { max-width: 46ch; margin: 0 auto; }
+.sv-notice.error { color: #8C1D18; }
+.sv-notice .sv-btn { margin-top: 14px; }
+
+/* Barras horizontais de ranking */
+.sv-rank { display: grid; gap: 14px; }
+.sv-rank > div > div { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 5px; }
+.sv-rank i { display: block; height: 12px; min-width: 6px; border-radius: 8px 2px 8px 2px; background: #5B2A86; }
+
+.sv-overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(42, 20, 64, .55); }
+.sv-modal { display: flex; flex-direction: column; width: 100%; max-height: 92vh; box-sizing: border-box; border-radius: 32px 8px 32px 8px; background: #FFFFFF; color: #2A1440; font-size: 15px; line-height: 1.45; overflow: hidden; outline: none; }
+.sv-modal > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 20px 10px 28px; }
+.sv-modal > header h2 { font-size: 30px; line-height: 1.1; color: #5B2A86; }
+.sv-modal-body { flex: 1; min-height: 0; padding: 6px 28px 24px; overflow-y: auto; }
+.sv-modal > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; padding: 16px 28px 22px; border-top: 1px solid #DDD3E8; }
+
+/* Cozinha */
+.sv-kitchen { flex: 1; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; padding: 24px; background: #F4F1F9; color: #2A1440; overflow-x: auto; }
+.sv-kitchen h1, .sv-kitchen h2, .sv-kitchen p { margin: 0; }
+.sv-lanes { flex: 1; min-height: 0; min-width: 900px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.sv-lane { display: flex; flex-direction: column; min-height: 0; border-radius: 28px 6px 28px 6px; background: #E9E2F2; overflow: hidden; }
+.sv-lane > h2 { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: #2A1440; color: #FFFFFF; font-size: 24px; line-height: 1.1; }
+.sv-lane > h2 span { min-width: 34px; padding: 3px 8px; box-sizing: border-box; border-radius: 10px 3px 10px 3px; background: #FFFFFF; color: #2A1440; font: 700 18px/1.3 'Figtree', sans-serif; text-align: center; }
+.sv-lane.now > h2 { background: #5B2A86; }
+.sv-lane.done { background: #E3EBDF; }
+.sv-lane.done > h2 { background: #557550; }
+.sv-lane > div { flex: 1; min-height: 0; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.sv-ticket { flex: none; border-radius: 22px 5px 22px 5px; background: #FFFFFF; padding: 14px 16px 16px; }
+.sv-ticket header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 2px solid #2A1440; }
+.sv-ticket header strong { font: 900 32px/1 'Overlock', 'Figtree', sans-serif; }
+.sv-ticket ul { margin: 0; padding: 0; list-style: none; }
+.sv-ticket li { padding: 9px 0; border-bottom: 1px solid #EFE8F6; font-size: 19px; line-height: 1.25; font-weight: 600; }
+.sv-ticket li b { display: inline-block; min-width: 38px; color: #5B2A86; }
+.sv-ticket li p { margin: 5px 0 0 38px; padding: 4px 10px; border-radius: 10px 3px 10px 3px; background: #E0D3F0; font-size: 17px; font-weight: 700; }
+.sv-ticket .sv-btn { margin-top: 12px; }
+
+/* Comanda da mesa (painel da direita) */
+.sv-panel { width: 400px; flex: none; display: flex; flex-direction: column; border-left: 1px solid #DDD3E8; background: #FFFFFF; color: #2A1440; font-size: 15px; }
+.sv-panel h2, .sv-panel h3, .sv-panel p { margin: 0; }
+.sv-panel > header { padding: 22px 24px 16px; }
+.sv-panel > header h2 { font-size: 34px; line-height: 1; color: #5B2A86; }
+.sv-panel > header p { margin: 6px 0 14px; color: #5F5170; }
+.sv-order { flex: 1; min-height: 0; padding: 0 24px 12px; overflow-y: auto; }
+.sv-order h3 { padding: 12px 0 4px; font-size: 18px; }
+.sv-order ul { margin: 0; padding: 0; list-style: none; }
+.sv-order li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid #E4DBEE; }
+.sv-order .name { font-weight: 600; }
+.sv-order .name b { color: #5B2A86; }
+.sv-order .price { font-weight: 700; white-space: nowrap; }
+.sv-order .obs { grid-column: 1 / -1; color: #4A3560; font-size: 14px; }
+.sv-order .new { margin: 0 -12px; padding: 4px 12px 8px; border-radius: 18px 4px 18px 4px; background: #F4F1F9; }
+.sv-order .new li:last-child { border-bottom: 0; }
+.sv-step { display: flex; align-items: center; gap: 4px; }
+.sv-step b { min-width: 28px; text-align: center; font-size: 16px; }
+.sv-step .sv-icon { border-color: #CFC3DE; background: #FFFFFF; }
+.sv-panel > footer { padding: 18px 24px 22px; border-top: 1px solid #DDD3E8; }
+.sv-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sv-total strong { font-size: 32px; line-height: 1.2; white-space: nowrap; }
+
+/* Escolha de produtos */
+.sv-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+.sv-pick button { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 92px; padding: 12px 14px; border: 1px solid #CFC3DE; border-radius: 20px 4px 20px 4px; background: #FFFFFF; color: #2A1440; font-size: 16px; line-height: 1.25; font-weight: 600; text-align: left; cursor: pointer; }
+.sv-pick button:hover { border-color: #5B2A86; background: #F9F7FC; }
+.sv-pick button span { color: #5B2A86; font-weight: 700; }
+
+/* Ajustes */
+.sv-settings { flex: 1; min-height: 0; display: flex; background: #F4F1F9; }
+.sv-settings > nav { width: 250px; flex: none; padding: 20px 14px; box-sizing: border-box; background: #2A1440; overflow-y: auto; }
+.sv-settings > nav h2 { margin: 0 12px 14px; color: #FFFFFF; font-size: 28px; line-height: 1; }
+.sv-settings > nav button { display: flex; align-items: center; width: 100%; min-height: 46px; padding: 8px 14px; border: 0; border-radius: 16px 4px 16px 4px; background: none; color: #EBDFF7; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.sv-settings > nav button:hover { background: rgba(255, 255, 255, .08); }
+.sv-settings > nav button[aria-current=page] { background: #5B2A86; color: #FFFFFF; }
+.sv-settings > nav button:focus-visible { outline: 3px solid #A9C49F; outline-offset: -3px; }
+
+@media (max-width: 1100px) {
+  .sv-numbers { grid-template-columns: repeat(2, 1fr); }
+  .sv-panel { width: 350px; }
+}
+@media (prefers-reduced-motion: reduce) { .sv-btn { transition: none; } }

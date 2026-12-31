@@ -37,85 +37,67 @@ const formatCurrency = (value: number) => {
 const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
 /**
- * Gera HTML de comanda de cozinha: apenas mesa, hora e items (sem preço)
+ * Comanda da cozinha (bobina de 80mm e prévia em Ajustes): mesa, hora e itens, sem preço.
+ * Letras grandes e só preto no branco, para ler de longe; a observação vai numa caixa.
  */
-export const generateKitchenHTML = (data: KitchenTicketOptions) => {
+export const generateKitchenHTML = (data: KitchenTicketOptions, texts?: PrintOptions) => {
   const { tableNum, items, waiterName = '', paperSize = '58mm' } = data;
-  const { header } = printTexts();
+  const { header } = printTexts(texts);
   const opened = formatOpenedTime(data.openedAt);
   const is80 = paperSize === '80mm';
-  const width = is80 ? '72mm' : '58mm';
 
-  const fzTitle = is80 ? '30px' : '24px';
-  const fzItem = is80 ? '26px' : '22px';
-  const fzObs = is80 ? '20px' : '16px';
-
-  const itemsHtml = items.map(i => {
-    let html = `<div style="font-size: ${fzItem}; font-weight: 900; margin-top: 10px; text-transform: uppercase; line-height: 1.3;">${escapeHtml(i.quantity)}X ${escapeHtml(i.name)}</div>`;
-    if (i.observation) {
-      html += `<div style="font-size: ${fzObs}; margin-top: 2px; font-style: italic; font-weight: 900;">OBS: ${escapeHtml(i.observation)}</div>`;
-    }
-    html += `<div style="height: 15px;"></div>`;
-    return html;
-  }).join('');
+  const itemsHtml = items.map((item) => `<div class="item"><b>${escapeHtml(item.quantity)}x</b><span>${escapeHtml(item.name)}${item.observation ? `<em>${escapeHtml(item.observation)}</em>` : ''}</span></div>`).join('');
 
   return `<!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <style>
+  @font-face { font-family: 'Overlock'; font-weight: 900; src: url(${PRINT_FONT}) format('woff2'); }
   @page { margin: 0; }
-  body { 
-    margin: 0; 
-    padding: 10px 20px 10px 5px; 
-    font-family: 'Courier New', Courier, monospace; 
-    font-weight: bold; 
-    width: ${width};
-    box-sizing: border-box;
-  }
+  body { margin: 0; padding: 10px 20px 10px 5px; width: ${is80 ? '72mm' : '58mm'}; box-sizing: border-box; color: #000; font: 600 15px/1.35 'Segoe UI', Arial, sans-serif; }
+  .center { text-align: center; }
+  .table { margin: 8px 0 6px; padding: 6px 0 8px; border-top: 4px solid #000; border-bottom: 4px solid #000; text-align: center; font: 900 ${is80 ? 50 : 40}px/1 'Overlock', 'Segoe UI', Arial, sans-serif; }
+  .item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px dashed #000; font-size: ${is80 ? 25 : 21}px; line-height: 1.2; font-weight: 800; }
+  .item b { flex: none; }
+  .item span { min-width: 0; overflow-wrap: anywhere; }
+  .item em { display: block; margin-top: 5px; padding: 3px 8px 4px; border: 2px solid #000; border-radius: 10px 2px 10px 2px; font-style: normal; font-size: ${is80 ? 21 : 18}px; }
 </style>
 </head>
 <body>
-  <div style="height: 40px; width: 100%;"></div>
-  ${header ? `<div style="font-size: ${fzObs}; font-weight: 900; margin-bottom: 6px; text-align: center; text-transform: uppercase;">${escapeHtml(header)}</div>` : ''}
-  <div style="-webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background-color: #000 !important; color: #fff !important; font-size: ${fzTitle}; font-weight: 900; padding: 8px 0; margin-bottom: 10px; width: 100%; display: block; text-align: center;">MESA ${escapeHtml(tableNum)}</div>
-  <div style="font-size: ${fzObs}; font-weight: bold; margin-bottom: 10px; text-align: center;">GARÇOM: ${escapeHtml(waiterName)}</div>
-  ${opened ? `<div style="font-size: ${fzObs}; font-weight: bold; margin-bottom: 10px; text-align: center;">MESA ABERTA ÀS ${opened}</div>` : ''}
-  <div style="border-bottom: 2px dashed #000; margin-bottom: 10px;"></div>
-  ${itemsHtml}
-  <div style="border-bottom: 2px dashed #000; margin-top: 15px;"></div>
+  <!-- Espaço inicial: a margem cega da impressora não corta o cabeçalho -->
+  <div style="height: 40px;"></div>
+  <div class="center">${printSymbol(40)}</div>
+  ${header ? `<div class="center" style="font-weight: 800;">${escapeHtml(header)}</div>` : ''}
+  <div class="table">Mesa ${escapeHtml(tableNum)}</div>
+  <div class="center" style="font-size: 17px;">${[waiterName && `Garçom: ${escapeHtml(waiterName)}`, opened && `Mesa aberta às ${opened}`].filter(Boolean).join('<br>')}</div>
+  <div style="margin-top: 8px; border-top: 2px solid #000;">${itemsHtml}</div>
+  <div class="center" style="margin-top: 10px;">Enviada em ${printedAt()}</div>
 </body>
 </html>`;
 };
 
-export const generateKitchenData = (data: KitchenTicketOptions) => {
+/** A mesma comanda para a bobina de 58mm (electron-pos-printer). */
+export const generateKitchenData = (data: KitchenTicketOptions): any[] => {
   const { header } = printTexts();
   const opened = formatOpenedTime(data.openedAt);
-  const sanitizeName = (str: string) => str.normalize('NFD').replace(/[\u0300-\u036f]/g, "");
-  const is80 = data.paperSize === '80mm';
-  const fzTitle = is80 ? '30px' : '24px';
-  const fzItem = is80 ? '26px' : '22px';
-  const fzObs = is80 ? '20px' : '16px';
-  
-  let res: any[] = [
-    { type: 'text', value: '--------------------------------', style: { textAlign: 'center', fontFamily: 'monospace' } },
-    ...(header ? [{ type: 'text', value: sanitizeName(header).toUpperCase(), style: { textAlign: 'center', fontWeight: '900', fontSize: '16px', margin: '2px 0' } }] : []),
-    { type: 'text', value: `MESA ${data.tableNum}`, style: { backgroundColor: '#000', color: '#fff', WebkitPrintColorAdjust: 'exact', textAlign: 'center', fontWeight: 'bold', fontSize: fzTitle, padding: '6px 0', margin: '5px 0' } },
-    { type: 'text', value: `GARCOM: ${sanitizeName(data.waiterName || '')}`, style: { textAlign: 'center', fontSize: '14px', margin: '2px 0' } },
-    ...(opened ? [{ type: 'text', value: `MESA ABERTA AS ${opened}`, style: { textAlign: 'center', fontSize: '14px', fontWeight: 'bold', margin: '2px 0' } }] : []),
-    { type: 'text', value: '--------------------------------', style: { textAlign: 'center', fontFamily: 'monospace' } },
+  const SANS = "'Segoe UI', Arial, sans-serif";
+  const text = (value: string, style: Record<string, string>) => ({ type: 'text', value, style: { fontFamily: SANS, ...style } });
+  const centered = (value: string, fontSize = '14px', fontWeight = '600') => text(value, { textAlign: 'center', fontSize, fontWeight, margin: '1px 0' });
+
+  return [
+    centered('-'.repeat(28)), // Espaço inicial
+    { type: 'marca', value: 'simbolo' }, // Desenhado pelo Electron (brand-print.cjs)
+    ...(header ? [centered(header, '14px', '800')] : []),
+    text(`Mesa ${data.tableNum}`, { textAlign: 'center', fontSize: '34px', fontWeight: '900', lineHeight: '1.1', padding: '4px 0 6px', margin: '6px 0', borderTop: '3px solid #000', borderBottom: '3px solid #000' }),
+    ...(data.waiterName ? [centered(`Garçom: ${data.waiterName}`)] : []),
+    ...(opened ? [centered(`Mesa aberta às ${opened}`)] : []),
+    ...data.items.flatMap((item) => [
+      text(`${item.quantity}x ${item.name}`, { fontSize: '20px', fontWeight: '800', lineHeight: '1.2', margin: '6px 0 0', padding: '8px 0 0', borderTop: '1px dashed #000' }),
+      ...(item.observation ? [text(item.observation, { fontSize: '17px', fontWeight: '800', lineHeight: '1.2', margin: '4px 0 0', padding: '2px 6px 3px', border: '2px solid #000' })] : []),
+    ]),
+    centered(`Enviada em ${printedAt()}`, '12px'),
   ];
-
-  data.items.forEach(i => {
-    res.push({ type: 'text', value: `${i.quantity}X ${sanitizeName(i.name)}`, style: { fontSize: fzItem, fontWeight: '900', margin: '5px 0' } });
-    if (i.observation) {
-      res.push({ type: 'text', value: `OBS: ${sanitizeName(i.observation)}`, style: { fontSize: fzObs, fontStyle: 'italic', fontWeight: '900', margin: '2px 0' } });
-    }
-    res.push({ type: 'text', value: ' ', style: { margin: '5px 0' } });
-  });
-
-  res.push({ type: 'text', value: '--------------------------------', style: { textAlign: 'center', fontFamily: 'monospace' } });
-  return res;
 };
 
 // O estilo "nuclear" que força o comportamento do cupom em impressoras térmicas

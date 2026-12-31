@@ -1,156 +1,64 @@
-import React, { useState, useEffect } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { TrendingUp, User, Calendar, Award } from 'lucide-react';
-import { API_URL } from '../config';
-import { getRidParam } from '../utils/auth';
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Notice, Page, brl } from '../components/ui';
+import { api, useLoad } from '../lib/api';
+import { loadNames } from './SalesView';
 
-interface SalesData {
-    id: string;
-    total: number;
-    clientName: string;
-    items: any[];
-    createdAt: string;
-}
+/** Soma por nome, do maior para o menor. */
+const ranking = <T,>(list: T[], name: (item: T) => string, value: (item: T) => number, limit: number) => {
+    const sums = new Map<string, number>();
+    for (const item of list) sums.set(name(item), (sums.get(name(item)) || 0) + value(item));
+    return [...sums].sort((a, b) => b[1] - a[1]).slice(0, limit);
+};
 
-export const ReportsView = ({ theme }: { theme: any }) => {
-    const [sales, setSales] = useState<SalesData[]>([]);
-    const [loading, setLoading] = useState(true);
+const Rank = ({ rows, show, empty, color }: { rows: [string, number][]; show: (value: number) => string; empty: string; color?: string }) => rows.length === 0 ? <Notice>{empty}</Notice> : (
+    <div className="sv-rank">
+        {rows.map(([name, value]) => (
+            <div key={name}><div><span>{name}</span><strong>{show(value)}</strong></div><i style={{ width: `${(value / rows[0][1]) * 100}%`, background: color }} /></div>
+        ))}
+    </div>
+);
 
-    useEffect(() => {
-        fetchSales();
-    }, []);
+export const compactBrl = (value: number) => {
+    const size = Math.abs(value), sign = value < 0 ? '-' : '';
+    return size >= 1000 ? `${sign}R$ ${(size / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : `${sign}R$ ${size.toLocaleString('pt-BR')}`;
+};
+export const chartTooltip = { contentStyle: { borderRadius: '14px 4px 14px 4px', border: '1px solid #DDD3E8', color: '#2A1440', fontSize: 15 }, formatter: (value: any) => brl(value), cursor: { fill: '#F4F1F9' } };
+export const chartAxis = { axisLine: false, tickLine: false, tick: { fill: '#5F5170', fontSize: 14 } } as const;
 
-    const fetchSales = async () => {
-        try {
-            const rid = getRidParam();
-            const res = await fetch(`${API_URL}/cashier/active-sales${rid}`);
-            const data = await res.json();
-            setSales(data);
-        } catch (error) {
-            console.error("Erro ao buscar vendas", error);
-        } finally {
-            setLoading(false);
-        }
-    };
+export const ReportsView = () => {
+    const { data, error, reload } = useLoad(async () => {
+        const [sales, months, names] = await Promise.all([api<any[]>('/cashier/active-sales'), api<any[]>('/financial/evolution'), loadNames()]);
+        return { sales, months, names };
+    });
 
-    // 1. Mais Vendido
-    const getBestSellingProduct = () => {
-        const productCounts: Record<string, number> = {};
-        sales.forEach(sale => {
-            sale.items.forEach(item => {
-                const name = item.product?.name || 'Desconhecido';
-                productCounts[name] = (productCounts[name] || 0) + item.quantity;
-            });
-        });
-
-        const sorted = Object.entries(productCounts).sort((a, b) => b[1] - a[1]);
-        return sorted.length > 0 ? { name: sorted[0][0], count: sorted[0][1] } : { name: '-', count: 0 };
-    };
-
-    // 2. Garçom que mais lançou (Top Waiter)
-    // Assuming clientName is the waiter or user who launched it for now, 
-    // or if we had a 'createdBy' field. Using clientName as proxy if it's internal use, 
-    // otherwise we might need to mock or check if there's a user field.
-    // The prompt says "garçom que mais lançou pedidos". 
-    // In the current mock data/schema, we have `clientName`. 
-    // Let's assume for this MVP that we group by `clientName` (or add a mock waiter logic if needed).
-    // Actually, looking at PDVScreen, `userName` is often hardcoded or comes from login.
-    // Let's use `clientName` for now as "Responsável" or mock it if it's clearly customer names.
-    // The mock data has "Bruno Gomes", "Stefany". These look like customers.
-    // I will implement the logic but might need to note that it uses clientName.
-    // BETTER: Let's mock the "Waiter" data for the chart/card since we don't have a real waiter field in the displayed types.
-    // Or I can just calculate based on `clientName` and label it "Cliente/Garçom Top".
-    // Let's stick to calculating from `clientName` for the "Top Waiter" requirement as a placeholder.
-    const getTopWaiter = () => {
-        const counts: Record<string, number> = {};
-        sales.forEach(sale => {
-            const name = sale.clientName || 'Desconhecido';
-            counts[name] = (counts[name] || 0) + 1;
-        });
-        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-        return sorted.length > 0 ? { name: sorted[0][0], count: sorted[0][1] } : { name: '-', count: 0 };
-    };
-
-    // 3. Evolução Financeira (Real Data)
-    const [chartData, setChartData] = useState<any[]>([]);
-
-    useEffect(() => {
-        fetchChartData();
-    }, []);
-
-    const fetchChartData = async () => {
-        try {
-            const rid = getRidParam();
-            const res = await fetch(`${API_URL}/financial/evolution${rid}`);
-            const data = await res.json();
-            setChartData(data);
-        } catch (error) {
-            console.error("Error loading chart data", error);
-        }
-    };
-
-    const bestProduct = getBestSellingProduct();
-    const topWaiter = getTopWaiter();
+    const items = data?.sales.flatMap((s) => s.items) ?? [];
+    const best = ranking(items, (i: any) => i.product?.name || 'Produto excluído', (i: any) => i.quantity, 8);
+    const waiters = ranking(data?.sales ?? [], (s) => data?.names[s.waiterId] || 'Sem garçom', (s) => s.total, 8);
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', paddingBottom: '24px' }}>
-
-            {/* Cards de Resumo */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
-
-                {/* Card Produto Mais Vendido */}
-                <div style={{ backgroundColor: 'white', padding: '24px', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: '20px' }}>
-                    <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#E3F2FD', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2196F3' }}>
-                        <Award size={32} />
-                    </div>
-                    <div>
-                        <div style={{ fontSize: '14px', color: '#757575', marginBottom: '4px' }}>Produto Mais Vendido</div>
-                        <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#2A1440' }}>{bestProduct.name}</div>
-                        <div style={{ fontSize: '13px', color: '#4CAF50', fontWeight: '600' }}>{bestProduct.count} unidades</div>
-                    </div>
+        <Page title="Relatórios" note="Mais vendidos e garçons consideram o caixa atual. Com ele fechado, as últimas 24 horas." actions={<button type="button" className="sv-btn plain" onClick={reload}>Atualizar</button>}>
+            {!data ? <div className="sv-card"><Notice error={error} onRetry={reload}>Carregando os relatórios...</Notice></div> : (
+                <div className="sv-grid pair">
+                    <section className="sv-card"><h2>Mais vendidos</h2><Rank rows={best} show={(v) => `${v} ${v === 1 ? 'unidade' : 'unidades'}`} empty="Nenhum prato vendido ainda." /></section>
+                    <section className="sv-card"><h2>Vendas por garçom</h2><Rank rows={waiters} show={brl} empty="Nenhuma venda ainda." color="#557550" /></section>
+                    <section className="sv-card" style={{ gridColumn: '1 / -1' }}>
+                        <h2>Vendas por mês</h2>
+                        <div style={{ height: 320 }} role="img" aria-label={`Vendas por mês: ${data.months.map((m) => `${m.name} ${brl(m.receita)}`).join(', ')}`}>
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={data.months} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                                    <CartesianGrid vertical={false} stroke="#EFE8F6" />
+                                    <XAxis dataKey="name" {...chartAxis} dy={6} />
+                                    <YAxis {...chartAxis} width={84} tickFormatter={compactBrl} />
+                                    <Tooltip {...chartTooltip} />
+                                    <Bar dataKey="receita" name="Vendas" radius={[14, 3, 0, 0]} maxBarSize={72} isAnimationActive={false}>
+                                        {data.months.map((m, i) => <Cell key={m.name} fill={i === data.months.length - 1 ? '#5B2A86' : '#C4A9DF'} />)}
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </section>
                 </div>
-
-                {/* Card Top Garçom */}
-                <div style={{ backgroundColor: 'white', padding: '24px', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: '20px' }}>
-                    <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#FFF3E0', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FF9800' }}>
-                        <User size={32} />
-                    </div>
-                    <div>
-                        <div style={{ fontSize: '14px', color: '#757575', marginBottom: '4px' }}>Garçom Destaque</div>
-                        <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#2A1440' }}>{topWaiter.name}</div>
-                        <div style={{ fontSize: '13px', color: '#FF9800', fontWeight: '600' }}>{topWaiter.count} pedidos lançados</div>
-                    </div>
-                </div>
-
-            </div>
-
-            {/* Gráfico de Evolução */}
-            <div style={{ backgroundColor: 'white', padding: '24px', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', height: '400px', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
-                    <TrendingUp size={20} color={theme.primary} />
-                    <h3 style={{ fontSize: '18px', fontWeight: 'bold', color: '#2A1440', margin: 0 }}>Evolução Mensal (Receita)</h3>
-                </div>
-
-                <div style={{ flex: 1, width: '100%' }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EEEEEE" />
-                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#9E9E9E', fontSize: 12 }} dy={10} />
-                            <YAxis axisLine={false} tickLine={false} tick={{ fill: '#9E9E9E', fontSize: 12 }} />
-                            <Tooltip
-                                cursor={{ fill: 'rgba(0,0,0,0.05)' }}
-                                contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                            />
-                            <Bar dataKey="receita" radius={[4, 4, 0, 0]}>
-                                {chartData.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={index === chartData.length - 1 ? theme.primary : '#BDBDBD'} />
-                                ))}
-                            </Bar>
-                        </BarChart>
-                    </ResponsiveContainer>
-                </div>
-            </div>
-
-        </div>
+            )}
+        </Page>
     );
 };

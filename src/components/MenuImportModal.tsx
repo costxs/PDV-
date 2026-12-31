@@ -1,8 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { FileUp, X, Trash2, CheckSquare, Square, Loader2 } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { API_URL } from '../config';
 import { getRestaurantId } from '../utils/auth';
+import { Modal } from './ui';
 import type { MenuItem } from '../utils/menuParser';
 
 type Row = MenuItem & { key: number; include: boolean; priceText: string };
@@ -93,83 +94,54 @@ export const MenuImportModal = ({ categories, existing, onClose, onImported }: P
         }
     };
 
-    const cell: React.CSSProperties = { padding: '6px 8px', borderBottom: '1px solid #EEE' };
-    const field: React.CSSProperties = { width: '100%', padding: '7px 8px', border: '1px solid #CCC', borderRadius: 5, fontSize: 13 };
-
+    const bad = (value: boolean) => value ? { borderColor: '#C62828' } : undefined;
     return (
-        <div role="dialog" aria-label="Importar cardápio" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div style={{ background: 'white', borderRadius: 12, width: 'min(960px, 94vw)', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,0.25)' }}>
-                <div style={{ padding: '18px 24px', borderBottom: '1px solid #EEE', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10, color: '#333' }}><FileUp color="#5B2A86" /> Importar cardápio em PDF</h3>
-                    <button aria-label="Fechar" onClick={onClose} disabled={saving} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#666' }}><X /></button>
-                </div>
-
-                <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-                    <input ref={inputRef} type="file" accept="application/pdf,.pdf" style={{ display: 'none' }} onChange={(e) => handleFile(e.target.files?.[0])} />
-                    <button onClick={() => inputRef.current?.click()} disabled={reading || saving}
-                        style={{ padding: '11px 18px', background: '#5B2A86', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {reading ? <Loader2 size={16} className="spin" /> : <FileUp size={16} />} {reading ? 'LENDO PDF...' : rows.length ? 'ESCOLHER OUTRO PDF' : 'ESCOLHER PDF'}
-                    </button>
-                    <span style={{ fontSize: 13, color: '#666' }}>{fileName || 'O PDF é lido aqui no computador. Depois você confere a lista antes de cadastrar.'}</span>
-                </div>
-
-                {error && <div role="alert" style={{ margin: '0 24px 12px', padding: 12, background: '#FFEBEE', color: '#C62828', borderRadius: 8, fontSize: 13 }}>{error}</div>}
-
-                {rows.length > 0 && (
-                    <>
-                        <div style={{ padding: '0 24px 8px', fontSize: 13, color: '#555' }}>
-                            Encontramos <strong>{rows.length}</strong> produto(s). Confira nome, preço e categoria; desmarque o que não for produto.
-                        </div>
-                        <div style={{ flex: 1, overflowY: 'auto', padding: '0 24px' }}>
-                            <datalist id="menu-import-categories">{categoryNames.map((c) => <option key={c} value={c} />)}</datalist>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                                <thead style={{ position: 'sticky', top: 0, background: '#FAFAFA' }}>
-                                    <tr style={{ textAlign: 'left', color: '#666', fontSize: 11 }}>
-                                        <th style={cell}>
-                                            <button aria-label={allOn ? 'Desmarcar todos' : 'Marcar todos'} onClick={() => setRows((rs) => rs.map((r) => ({ ...r, include: !allOn })))} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#5B2A86', padding: 0 }}>
-                                                {allOn ? <CheckSquare size={18} /> : <Square size={18} />}
-                                            </button>
-                                        </th>
-                                        <th style={cell}>PRODUTO</th>
-                                        <th style={{ ...cell, width: 110 }}>PREÇO (R$)</th>
-                                        <th style={{ ...cell, width: 220 }}>CATEGORIA</th>
-                                        <th style={{ ...cell, width: 40 }} />
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {rows.map((r) => {
-                                        const bad = r.include && (!r.name.trim() || !r.category.trim() || !(toPrice(r.priceText) > 0));
-                                        const dup = existingKeys.has(`${norm(r.category)}|${norm(r.name)}`);
-                                        const repeated = r.include && (repeatCount.get(`${norm(r.category)}|${norm(r.name)}`) || 0) > 1;
-                                        return (
-                                            <tr key={r.key} data-testid="import-row" style={{ opacity: r.include ? 1 : 0.45, background: bad ? '#FFF5F5' : undefined }}>
-                                                <td style={cell}><input type="checkbox" aria-label="Incluir" checked={r.include} onChange={(e) => update(r.key, { include: e.target.checked })} /></td>
-                                                <td style={cell}>
-                                                    <input aria-label="Nome" value={r.name} maxLength={120} onChange={(e) => update(r.key, { name: e.target.value })} style={{ ...field, borderColor: bad && !r.name.trim() ? '#E53935' : '#CCC' }} />
-                                                    {dup && <div style={{ fontSize: 11, color: '#E65100', marginTop: 3 }}>Já cadastrado{updateExisting ? ': o preço será atualizado' : ': será ignorado'}</div>}
-                                                    {repeated && <div style={{ fontSize: 11, color: '#E65100', marginTop: 3 }}>Nome repetido nesta categoria: mude o nome para cadastrar os dois</div>}
-                                                </td>
-                                                <td style={cell}><input aria-label="Preço" value={r.priceText} inputMode="decimal" onChange={(e) => update(r.key, { priceText: e.target.value })} style={{ ...field, borderColor: bad && !(toPrice(r.priceText) > 0) ? '#E53935' : '#CCC' }} /></td>
-                                                <td style={cell}><input aria-label="Categoria" list="menu-import-categories" value={r.category} maxLength={60} onChange={(e) => update(r.key, { category: e.target.value })} style={{ ...field, borderColor: bad && !r.category.trim() ? '#E53935' : '#CCC' }} /></td>
-                                                <td style={cell}><button aria-label="Remover linha" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#D32F2F' }}><Trash2 size={16} /></button></td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                        <div style={{ padding: '14px 24px', borderTop: '1px solid #EEE', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                            <label style={{ fontSize: 13, color: '#444', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                                <input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} /> Atualizar o preço dos produtos que já existem
-                            </label>
-                            <button onClick={handleImport} disabled={saving || !selected.length}
-                                style={{ padding: '13px 22px', background: saving || !selected.length ? '#C6AEDF' : '#5B2A86', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: saving ? 'not-allowed' : 'pointer' }}>
-                                {saving ? 'CADASTRANDO...' : `CADASTRAR ${selected.length} PRODUTO(S)`}
-                            </button>
-                        </div>
-                    </>
-                )}
+        <Modal
+            title="Importar cardápio em PDF" onClose={() => { if (!saving) onClose(); }} width={980}
+            footer={rows.length > 0 && <>
+                <label className="sv-check" style={{ marginRight: 'auto', alignItems: 'center' }}><input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} />Atualizar o preço dos produtos que já existem</label>
+                <button type="button" className="sv-btn" onClick={handleImport} disabled={saving || !selected.length}>{saving ? 'Cadastrando...' : `Cadastrar ${selected.length} ${selected.length === 1 ? 'produto' : 'produtos'}`}</button>
+            </>}
+        >
+            <input ref={inputRef} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => handleFile(e.target.files?.[0])} />
+            <div className="sv-actions" style={{ marginBottom: 14 }}>
+                <button type="button" className={`sv-btn ${rows.length ? 'plain' : ''}`} onClick={() => inputRef.current?.click()} disabled={reading || saving}>{reading ? 'Lendo o PDF...' : rows.length ? 'Escolher outro PDF' : 'Escolher o PDF'}</button>
+                <span className="sv-muted">{fileName || 'Você confere a lista antes de cadastrar.'}</span>
             </div>
-        </div>
+            {error && <p role="alert" style={{ padding: '12px 16px', borderRadius: '16px 4px 16px 4px', background: '#F6D9D6', color: '#8C1D18' }}>{error}</p>}
+            {rows.length > 0 && (
+                <>
+                    <p>Encontramos <strong>{rows.length}</strong> {rows.length === 1 ? 'produto' : 'produtos'}. Confira nome, preço e categoria, e desmarque o que não for produto.</p>
+                    <datalist id="menu-import-categories">{categoryNames.map((c) => <option key={c} value={c} />)}</datalist>
+                    <table className="sv-table" style={{ marginTop: 8 }}>
+                        <thead>
+                            <tr>
+                                <th style={{ paddingLeft: 0, width: 30 }}><label className="sv-check"><input type="checkbox" aria-label="Marcar todos" checked={allOn} onChange={() => setRows((rs) => rs.map((r) => ({ ...r, include: !allOn })))} /></label></th>
+                                <th>Produto</th><th style={{ width: 120 }}>Preço (R$)</th><th style={{ width: 210 }}>Categoria</th><th style={{ paddingRight: 0, width: 40 }} />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((r) => {
+                                const dup = existingKeys.has(`${norm(r.category)}|${norm(r.name)}`);
+                                const repeated = r.include && (repeatCount.get(`${norm(r.category)}|${norm(r.name)}`) || 0) > 1;
+                                return (
+                                    <tr key={r.key} data-testid="import-row" style={{ opacity: r.include ? 1 : 0.5 }}>
+                                        <td style={{ paddingLeft: 0 }}><label className="sv-check"><input type="checkbox" aria-label="Incluir" checked={r.include} onChange={(e) => update(r.key, { include: e.target.checked })} /></label></td>
+                                        <td style={{ paddingInline: 6 }}>
+                                            <input className="sv-input" aria-label="Nome" value={r.name} maxLength={120} onChange={(e) => update(r.key, { name: e.target.value })} style={bad(r.include && !r.name.trim())} />
+                                            {dup && <small className="sv-muted">Já cadastrado: {updateExisting ? 'o preço será atualizado.' : 'será ignorado.'}</small>}
+                                            {repeated && <small className="sv-minus">Nome repetido nesta categoria. Mude um deles para cadastrar os dois.</small>}
+                                        </td>
+                                        <td style={{ paddingInline: 6 }}><input className="sv-input" aria-label="Preço" value={r.priceText} inputMode="decimal" onChange={(e) => update(r.key, { priceText: e.target.value })} style={bad(r.include && !(toPrice(r.priceText) > 0))} /></td>
+                                        <td style={{ paddingInline: 6 }}><input className="sv-input" aria-label="Categoria" list="menu-import-categories" value={r.category} maxLength={60} onChange={(e) => update(r.key, { category: e.target.value })} style={bad(r.include && !r.category.trim())} /></td>
+                                        <td style={{ paddingRight: 0 }}><button type="button" className="sv-icon danger" aria-label="Remover linha" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 size={18} /></button></td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </>
+            )}
+        </Modal>
     );
 };
