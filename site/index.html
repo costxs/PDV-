@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sálvia, PDV para restaurante</title>
-<meta name="claude:search" content="Site de apresentação do Sálvia, um PDV para restaurantes e bares: mesas, comanda na cozinha, caixa e conta impressa. Quem visita experimenta uma mesa de exemplo, vê as telas do computador e do celular do garçom, o preço de R$ 60 por mês e as dúvidas comuns. Visual roxo e verde com cantos em forma de folha.">
+<meta name="claude:search" content="Site de apresentação do Sálvia, um PDV para restaurantes e bares: mesas, comanda na cozinha, caixa e conta impressa. Quem visita experimenta uma mesa de exemplo, rola a página para abrir um notebook 3D com as telas do sistema, vê o celular do garçom, o preço de R$ 60 por mês e as dúvidas comuns. Visual roxo e verde com cantos em forma de folha.">
 <meta name="description" content="PDV para restaurante: o garçom lança no celular, a comanda sai na cozinha e o caixa fecha a conta. R$ 60 por mês, com 30 dias grátis.">
 <meta name="theme-color" content="#5B2A86">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-14 0 100 100'%3E%3Cpath transform='translate(-14)' d='M82 5C52 1 18 7 18 32C18 46 32 51 47 49C68 46 82 31 82 5Z' fill='%235B2A86'/%3E%3Cpath transform='translate(-14)' d='M18 95C48 99 82 93 82 68C82 54 68 49 53 51C32 54 18 69 18 95Z' fill='%23557550'/%3E%3C/svg%3E">
@@ -93,19 +93,30 @@ nav .btn{min-height:44px;font-size:16px;padding:0 18px}
 
 <style>
 .telas h2{max-width:17ch}.telas>p{margin-top:16px;font-size:19px;color:var(--texto)}
-.cena{position:relative;margin:clamp(32px,5vw,56px) 0 clamp(36px,5vw,64px);padding:0 0 clamp(24px,5vw,60px) clamp(48px,12vw,170px)}
+/* A trilha é mais alta que o palco: rolar por ela abre o notebook. Sem 3D ou com menos movimento, vira só o palco. */
+.trilha{margin:clamp(8px,2vw,24px) 0 clamp(36px,5vw,64px)}.trilha.viva{height:calc(var(--palco) + 130vh)}
+.palco{--palco-h:var(--palco);position:relative}.trilha.viva .palco{position:sticky;top:max(12px,calc((100vh - var(--palco))/2));height:var(--palco)}
+.trilha{--palco:min(92vh,calc(62vw + 70px),800px)}
+.palco canvas{position:absolute;inset:0 0 56px;width:100%;height:calc(100% - 56px);display:block}
+.parado{padding:0 0 clamp(24px,5vw,60px) clamp(48px,12vw,170px)}.trilha.viva .parado{display:none}
 .pc{border:clamp(5px,.8vw,10px) solid var(--noite);border-radius:28px 8px 28px 8px;background:var(--noite)}.pc img{border-radius:18px 2px 18px 2px;width:100%}
-.fone{position:absolute;left:0;bottom:0;width:clamp(116px,23vw,270px);border:clamp(5px,.8vw,9px) solid var(--noite);border-radius:clamp(20px,3vw,36px);overflow:hidden;background:var(--noite);box-shadow:0 24px 44px -18px #2a1440}.fone img{border-radius:clamp(14px,2.3vw,27px)}
-@media(max-width:600px){.cena{padding:0 0 150px}.fone{left:auto;right:4px;width:40vw}}
+.fone{position:absolute;left:0;bottom:56px;width:clamp(92px,17vw,212px);border:clamp(4px,.7vw,8px) solid var(--noite);border-radius:clamp(16px,2.6vw,32px);overflow:hidden;background:var(--noite);box-shadow:0 24px 44px -18px #2a1440}.fone img{border-radius:clamp(11px,2vw,24px)}
+.trilha.viva .fone{opacity:0;transform:translateY(60px);transition:opacity .45s,transform .45s}.trilha.viva.aberto .fone{opacity:1;transform:none}
+.abas{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.trilha.viva .abas{position:absolute;left:0;right:0;bottom:0;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}.trilha.viva.aberto .abas{opacity:1;visibility:visible}
+.abas button{min-height:44px;padding:0 clamp(11px,2vw,18px);border:1px solid #8D7BA3;border-radius:16px 4px 16px 4px;background:#fff;color:var(--noite);font:600 16px/1 Figtree,sans-serif;cursor:pointer}.abas [aria-pressed=true]{background:var(--noite);border-color:var(--noite);color:#fff}
+@media(max-width:600px){.trilha{--palco:min(80vh,calc(74vw + 150px))}.parado{padding:0 0 70px}.fone{left:auto;right:0;bottom:50px;width:25vw}}
 .passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px clamp(28px,4vw,56px)}
 .passos h3{color:var(--flor);margin-bottom:8px}.passos p{color:var(--texto)}
 </style>
 <section class="band telas" id="telas">
   <h2>Da mesa à cozinha sem papel perdido</h2>
   <p>O salão aparece igual no computador e no celular. O que um lança, os outros veem na hora.</p>
-  <div class="cena">
-    <div class="pc"><img src="img/mesas.webp" width="1700" height="1062" alt="Tela do computador com as mesas do salão e o pedido da mesa 7 aberto"></div>
-    <div class="fone"><img src="img/app1.webp" width="640" height="1385" alt="Aplicativo do garçom com as mesas livres, ocupadas e com prato pronto"></div>
+  <div class="trilha" id="trilha">
+    <div class="palco">
+      <div class="parado"><div class="pc"><img id="tela" src="img/mesas.webp" width="2048" height="1280" alt="Tela do computador com as mesas do salão e a comanda da mesa 5 aberta"></div></div>
+      <div class="fone"><img src="img/app1.webp" width="640" height="1385" alt="Aplicativo do garçom com as mesas livres, ocupadas e com prato pronto"></div>
+      <div class="abas" id="abas" role="group" aria-label="Telas no computador"><button type="button" data-t="mesas" aria-pressed="true">Mesas</button><button type="button" data-t="cozinha" aria-pressed="false">Cozinha</button><button type="button" data-t="caixa" aria-pressed="false">Caixa</button><button type="button" data-t="vendas" aria-pressed="false">Vendas</button></div>
+    </div>
   </div>
   <div class="passos">
     <div><h3>O garçom lança no celular</h3><p>Escolhe os pratos, escreve a observação ("sem cebola") e envia. Se o cliente mudar de lugar, transfere ou junta a mesa ali mesmo.</p></div>
@@ -130,7 +141,7 @@ nav .btn{min-height:44px;font-size:16px;padding:0 18px}
       <div><dt>Gorjeta por garçom</dt><dd>Os 10% somados por pessoa, prontos para dividir no fim do turno.</dd></div>
     </dl>
   </div>
-  <img src="img/caixa.webp" width="1500" height="1073" alt="Tela do caixa aberto com o dinheiro na gaveta e os botões de sangria e suprimento">
+  <img src="img/caixa-detalhe.webp" width="1500" height="1059" alt="Tela do caixa aberto com o dinheiro na gaveta e os botões de sangria e suprimento">
 </section>
 
 <style>
@@ -242,6 +253,149 @@ details p{padding:0 40px 20px 0;color:var(--texto)}
 
   const cargos = [['Lançar pedidos', 1, 1, 1, 0], ['Transferir e juntar mesas', 1, 1, 1, 0], ['Dar desconto', 1, 1, 0, 0], ['Abrir e fechar o caixa', 1, 1, 0, 0], ['Sangria e suprimento', 1, 1, 0, 0], ['Monitor da cozinha', 1, 0, 0, 1], ['Cardápio, equipe e relatórios', 1, 0, 0, 0]];
   $('cargos').innerHTML = cargos.map(([n, ...v]) => `<tr><th scope="row">${n}</th>${v.map((s) => `<td>${s ? '<svg aria-hidden="true"><use href="#folhas"/></svg><span class="so">Sim</span>' : '<i>Não</i>'}</td>`).join('')}</tr>`).join('');
+}
+</script>
+
+<script>
+// Notebook 3D: fechado e de lado no começo; rolando a página, a tampa sobe e ele vira de frente.
+{
+  const trilha = document.getElementById('trilha'), palco = trilha.querySelector('.palco'), abas = document.getElementById('abas'), tela = document.getElementById('tela');
+  const FOLHA_A = 'M82 5C52 1 18 7 18 32C18 46 32 51 47 49C68 46 82 31 82 5Z', FOLHA_B = 'M18 95C48 99 82 93 82 68C82 54 68 49 53 51C32 54 18 69 18 95Z';
+  let trocar = null; // preenchido quando o 3D está pronto
+
+  abas.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    for (const x of abas.children) x.setAttribute('aria-pressed', x === b);
+    if (trocar) trocar(b.dataset.t); else { tela.src = `img/${b.dataset.t}.webp`; tela.alt = `Tela ${b.textContent} no computador`; }
+  });
+
+  const montar = async () => {
+    const T = await import('./vendor/three-0.170.0.module.min.js');
+    const imagem = async (nome) => { const i = new Image(); i.src = `img/${nome}.webp`; await i.decode(); return i; };
+    const primeira = await imagem('mesas');
+
+    const render = new T.WebGLRenderer({ antialias: true, alpha: true });
+    render.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const cena = new T.Scene(), camera = new T.PerspectiveCamera(28, 1, 0.1, 60);
+
+    // Estúdio de luz para o metal refletir: um teto claro e duas janelas.
+    const estudio = new T.Scene();
+    estudio.background = new T.Color('#8f84a3');
+    const luz = (cor, forca, x, y, z, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(cor).multiplyScalar(forca), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); estudio.add(m); };
+    luz('#ffffff', 5, 0, 7, 1, 9, 5); luz('#ffffff', 3, -7, 3, 3, 3, 6); luz('#d9c4f2', 3, 7, 2, 4, 3, 5);
+    const pmrem = new T.PMREMGenerator(render);
+    cena.environment = pmrem.fromScene(estudio, 0.03).texture;
+    const sol = new T.DirectionalLight('#ffffff', 1.4); sol.position.set(-3, 6, 4); cena.add(sol);
+
+    const metal = new T.MeshStandardMaterial({ color: '#5a3a7e', metalness: 0.75, roughness: 0.34 });
+    const escuro = new T.MeshStandardMaterial({ color: '#1d0e2e', metalness: 0.2, roughness: 0.6 });
+    const teclaMat = new T.MeshStandardMaterial({ color: '#2f1a47', metalness: 0.1, roughness: 0.55 });
+
+    const contorno = (w, h, r) => { const s = new T.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); return s; };
+    // Placa deitada, com a base em y = 0 e as bordas arredondadas.
+    const placa = (w, d, alt, r, chanfro, mat) => { const g = new T.ExtrudeGeometry(contorno(w - chanfro * 2, d - chanfro * 2, r), { depth: alt - chanfro * 2, bevelSize: chanfro, bevelThickness: chanfro, bevelSegments: 4, curveSegments: 14 }); g.translate(0, 0, chanfro); g.rotateX(-Math.PI / 2); return new T.Mesh(g, mat); };
+
+    const L = 3.3, P = 2.2, BASE = 0.12, TAMPA = 0.065;
+    const note = new T.Group(); cena.add(note);
+    note.add(placa(L, P, BASE, 0.12, 0.022, metal));
+    const cava = placa(L * 0.86, 0.94, 0.008, 0.04, 0.002, escuro); cava.position.set(0, BASE - 0.003, -0.4); note.add(cava);
+    const toque = placa(1.15, 0.68, 0.006, 0.05, 0.002, new T.MeshStandardMaterial({ color: '#4c2f6d', metalness: 0.6, roughness: 0.28 })); toque.position.set(0, BASE - 0.002, 0.56); note.add(toque);
+
+    // Teclado: 5 fileiras com larguras diferentes na mesma malha.
+    const fileiras = [[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.6], [1.6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.9, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.7], [2.4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.2], [1.2, 1.2, 1.2, 1.2, 5, 1.2, 1.2, 1.2, 1.2]];
+    const unidade = placa(1, 1, 0.022, 0.09, 0.006, teclaMat).geometry;
+    const teclas = new T.InstancedMesh(unidade, teclaMat, fileiras.flat().length), m4 = new T.Matrix4();
+    let n = 0;
+    fileiras.forEach((f, i) => { const total = f.reduce((a, b) => a + b, 0), u = (L * 0.86 - 0.08) / total; let x = -(L * 0.86 - 0.08) / 2; for (const w of f) { teclas.setMatrixAt(n++, m4.makeScale(w * u - 0.026, 1, 0.152).setPosition(x + w * u / 2, BASE + 0.004, -0.4 + (i - 2) * 0.178)); x += w * u; } });
+    note.add(teclas);
+
+    // Tampa: gira na borda de trás. Deitada, a tela olha para baixo.
+    const tampa = new T.Group(); tampa.position.set(0, BASE + 0.008, -P / 2 + 0.03); note.add(tampa);
+    const costas = placa(L, P, TAMPA, 0.12, 0.02, metal); costas.position.z = P / 2 - 0.03; tampa.add(costas);
+    const LT = L - 0.13, AT = LT * 1280 / 2048;
+    const vidro = new T.Mesh(new T.ShapeGeometry(contorno(L - 0.06, P - 0.06, 0.1), 14), new T.MeshStandardMaterial({ color: '#120920', metalness: 0.1, roughness: 0.25 }));
+    vidro.rotation.x = Math.PI / 2; vidro.position.set(0, -0.001, P / 2 - 0.03); tampa.add(vidro);
+    const mapa = (bitmap) => { const t = new T.Texture(bitmap); t.colorSpace = T.SRGBColorSpace; t.anisotropy = render.capabilities.getMaxAnisotropy(); t.needsUpdate = true; return t; };
+    const mapas = { mesas: mapa(primeira) };
+    const visor = new T.Mesh(new T.PlaneGeometry(LT, AT), new T.MeshBasicMaterial({ map: mapas.mesas, toneMapped: false }));
+    visor.rotation.x = Math.PI / 2; visor.position.set(0, -0.003, P / 2 + 0.005); tampa.add(visor);
+    const eixo = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, L * 0.7, 20), escuro); eixo.rotation.z = Math.PI / 2; eixo.position.set(0, BASE + 0.004, -P / 2 + 0.035); note.add(eixo);
+
+    // As duas folhas da marca nas costas da tampa.
+    const curva = (d) => { const v = d.match(/-?[\d.]+/g).map(Number), s = new T.Shape(); s.moveTo(v[0], -v[1]); for (let i = 2; i + 5 < v.length; i += 6) s.bezierCurveTo(v[i], -v[i + 1], v[i + 2], -v[i + 3], v[i + 4], -v[i + 5]); return s; };
+    const marca = new T.Group();
+    for (const [d, cor] of [[FOLHA_A, '#e6daf4'], [FOLHA_B, '#a9c49f']]) { const g = new T.ShapeGeometry(curva(d), 20); g.translate(-50, 50, 0); marca.add(new T.Mesh(g, new T.MeshStandardMaterial({ color: cor, metalness: 0.3, roughness: 0.35, side: T.DoubleSide }))); }
+    // Fechado, a marca aparece de pé para quem olha de frente.
+    marca.scale.setScalar(0.0066); marca.rotation.x = -Math.PI / 2; marca.position.set(0, TAMPA + 0.002, P / 2 - 0.03); tampa.add(marca);
+
+    // Sombra no chão
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(128, 128, 20, 128, 128, 128);
+    gr.addColorStop(0, 'rgba(42,20,64,.5)'); gr.addColorStop(0.55, 'rgba(42,20,64,.2)'); gr.addColorStop(1, 'rgba(42,20,64,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 256, 256);
+    const sombra = new T.Mesh(new T.PlaneGeometry(L * 1.5, P * 1.65), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), transparent: true, depthWrite: false })); sombra.rotation.x = -Math.PI / 2; sombra.position.y = -0.01; note.add(sombra);
+
+    const passo = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const mistura = (a, b, t) => a + (b - a) * t;
+    const ABERTA = 1.72; // 98 graus: levemente reclinada
+    // Cantos do notebook: a câmera recua o quanto for preciso para todos caberem, em qualquer tela.
+    const alvo = new T.Vector3(), lado = new T.Vector3(), cima = new T.Vector3(), frente = new T.Vector3(), q = new T.Vector3(), eixoY = new T.Vector3(0, 1, 0);
+    const enquadrar = (giro, aberta, altura) => {
+      frente.set(0, Math.sin(altura), Math.cos(altura)); lado.set(1, 0, 0); cima.crossVectors(frente, lado);
+      const meiaV = Math.tan(camera.fov * Math.PI / 360), meiaH = meiaV * camera.aspect, pontos = [];
+      for (const x of [-L / 2, L / 2]) {
+        for (const z of [-P / 2, P / 2]) pontos.push([x, 0, z]);
+        pontos.push([x, BASE + TAMPA, -P / 2]);
+        pontos.push([x, BASE + TAMPA + Math.sin(aberta) * P, -P / 2 + Math.cos(aberta) * P]);
+      }
+      const v = pontos.map(([x, y, z]) => { q.set(x, y, z).applyAxisAngle(eixoY, giro); return [q.dot(lado), q.dot(cima), q.dot(frente)]; });
+      let cx = 0, cy = 0, d = 8;
+      for (let k = 0; k < 6; k++) {
+        d = Math.max(...v.map(([x, y, z]) => z + 1.1 * Math.max(Math.abs(x - cx) / meiaH, Math.abs(y - cy) / meiaV)));
+        const h = v.map(([x, , z]) => (x - cx) / (d - z)), w = v.map(([, y, z]) => (y - cy) / (d - z));
+        cx += (Math.max(...h) + Math.min(...h)) / 2 * d; cy += (Math.max(...w) + Math.min(...w)) / 2 * d;
+      }
+      alvo.set(0, 0, 0).addScaledVector(lado, cx).addScaledVector(cima, cy);
+      camera.position.copy(alvo).addScaledVector(frente, d); camera.lookAt(alvo);
+    };
+
+    const desenhar = (p) => {
+      const abre = passo(p, 0.04, 0.72), vira = passo(p, 0.12, 0.94);
+      tampa.rotation.x = -ABERTA * abre;
+      visor.material.color.setScalar(passo(abre, 0.2, 0.75)); // a tela acende enquanto abre
+      note.rotation.y = mistura(-0.62, 0, vira);
+      enquadrar(note.rotation.y, ABERTA * abre, mistura(0.62, 0.17, vira));
+      render.render(cena, camera);
+      trilha.classList.toggle('aberto', p > 0.86);
+    };
+
+    let atual = 0, meta = 0, quadro = 0;
+    const animar = () => { quadro = 0; atual += (meta - atual) * 0.16; if (Math.abs(meta - atual) < 0.0008) atual = meta; desenhar(atual); if (atual !== meta) quadro = requestAnimationFrame(animar); };
+    const pedir = () => { if (!quadro) quadro = requestAnimationFrame(animar); };
+    const rolar = () => { const r = trilha.getBoundingClientRect(), topo = parseFloat(getComputedStyle(palco).top) || 0; meta = Math.min(1, Math.max(0, (topo - r.top) / Math.max(1, r.height - palco.offsetHeight - innerHeight * 0.3))); pedir(); };
+    const medir = () => {
+      const w = palco.clientWidth, h = palco.clientHeight - 56; if (!w || h <= 0) return;
+      render.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      desenhar(atual); rolar();
+    };
+
+    trocar = async (nome) => {
+      try { mapas[nome] ??= mapa(await imagem(nome)); } catch { return; }
+      if (abas.querySelector('[aria-pressed=true]').dataset.t !== nome) return; // já escolheram outra
+      visor.material.map = mapas[nome]; desenhar(atual);
+    };
+    render.domElement.setAttribute('role', 'img'); render.domElement.setAttribute('aria-label', 'Notebook aberto com o Sálvia na tela');
+    palco.prepend(render.domElement);
+    trilha.classList.add('viva');
+    render.domElement.addEventListener('webglcontextlost', () => { trilha.classList.remove('viva', 'aberto'); render.domElement.remove(); trocar = null; });
+    addEventListener('scroll', rolar, { passive: true });
+    const tamanho = new ResizeObserver(medir); tamanho.observe(palco);
+    medir();
+    const escolhida = abas.querySelector('[aria-pressed=true]').dataset.t; if (escolhida !== 'mesas') trocar(escolhida);
+  };
+
+  // Só baixa o 3D para quem pode ver. Sem WebGL ou com menos movimento, fica a tela parada.
+  const pode = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && pode()) montar().catch((e) => console.warn('Notebook 3D não carregou; fica a tela parada.', e));
 }
 </script>
 </body>
