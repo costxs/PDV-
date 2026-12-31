@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from .. import billing
 from ..db import DB
 from ..models import Restaurant, User
 from ..security import Auth, SlidingWindow, client_ip, hash_password, is_hashed, sign_token, verify_password
@@ -105,6 +106,7 @@ def register(request: Request, payload: Payload, db: DB):
         db.flush()
         db.add(User(name=owner, username=username, email=email, password=hash_password(password), role="ADMIN",
                     restaurantId=restaurant.id))
+        billing.ensure(db, restaurant.id)  # começa com os 30 dias grátis
         db.commit()
     except IntegrityError:
         db.rollback()
