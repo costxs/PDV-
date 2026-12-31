@@ -6,9 +6,11 @@ import { getRidParam } from '../utils/auth';
 export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) => {
     // Totais
     const subtotal = order ? order.total : 0;
-    const [discountString, setDiscountString] = useState("");
-    const discount = Number(discountString) || 0;
-    const [tipString, setTipString] = useState((subtotal * 0.1).toFixed(2));
+    // O subtotal já vem com o desconto da mesa abatido.
+    const discount = order?.discount || 0;
+    // Pago em partes pelo aplicativo do garçom: só o que falta é cobrado aqui.
+    const alreadyPaid = order?.alreadyPaid || 0;
+    const [tipString, setTipString] = useState(Math.max(0, subtotal * 0.1 - (order?.alreadyPaidTip || 0)).toFixed(2));
     const tip = Number(tipString) || 0;
 
     const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
@@ -38,7 +40,7 @@ export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) =>
     };
 
     // Cálculos
-    const finalTotal = subtotal + tip - discount;
+    const finalTotal = Math.max(0, subtotal - alreadyPaid) + tip;
     const totalPaid = Object.values(paymentValues).reduce((acc, val) => acc + (Number(val) || 0), 0);
     const change = totalPaid - finalTotal;
     const remaining = finalTotal - totalPaid;
@@ -85,7 +87,7 @@ export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) =>
                     <X cursor="pointer" onClick={onClose} />
                 </div>
 
-                <div style={{ display: 'flex', height: '450px' }}>
+                <div style={{ display: 'flex', height: 'min(540px, 80vh)' }}>
 
                     {/* ESQUERDA: RESUMO DO PEDIDO */}
                     <div style={{ flex: 1, backgroundColor: 'white', padding: '20px', borderRight: '1px solid #CCC', display: 'flex', flexDirection: 'column' }}>
@@ -103,8 +105,20 @@ export const CloseTableModal = ({ onClose, onConfirm, order, tableNum }: any) =>
                         <div style={{ marginTop: '20px', borderTop: '2px solid #EEE', paddingTop: '10px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
                                 <span>Subtotal</span>
-                                <strong>R$ {subtotal.toFixed(2)}</strong>
+                                <strong>R$ {(subtotal + discount).toFixed(2)}</strong>
                             </div>
+                            {discount > 0 && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px', color: '#2F4A2B', fontWeight: 600 }}>
+                                    <span>Desconto</span>
+                                    <span>- R$ {discount.toFixed(2)}</span>
+                                </div>
+                            )}
+                            {alreadyPaid > 0 && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px', color: '#2F4A2B', fontWeight: 600 }}>
+                                    <span>Já pago</span>
+                                    <span>- R$ {alreadyPaid.toFixed(2)}</span>
+                                </div>
+                            )}
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', color: '#666', fontSize: '13px' }}>
                                 <span>Gorjeta / Taxa</span>
                                 <span>R$ {tip.toFixed(2)}</span>

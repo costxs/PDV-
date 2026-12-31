@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, DollarSign, CreditCard, Smartphone, Calculator, CheckCircle, AlertTriangle, ThumbsUp } from 'lucide-react';
 
-export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSales, totalTips }: any) => {
+export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSales, totalTips, deposits = 0, withdrawals = 0 }: any) => {
     // --- ESTADOS ---
     const [moneyCount, setMoneyCount] = useState('');
     const [pixCount, setPixCount] = useState('');
@@ -11,7 +11,7 @@ export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSale
     // --- CÁLCULOS EM TEMPO REAL ---
 
     // 1. O que o sistema espera (Meta)
-    const totalExpected = Number(initialVal || 0) + Number(totalSales || 0) + Number(tipsExpected || 0);
+    const totalExpected = Number(initialVal || 0) + Number(totalSales || 0) + Number(tipsExpected || 0) + Number(deposits) - Number(withdrawals);
 
     // 2. O que o usuário contou (Realizado)
     const totalCounted = Number(moneyCount || 0) + Number(pixCount || 0) + Number(cardCount || 0);
@@ -70,6 +70,18 @@ export const NewCountModal = ({ onClose, onConfirm, theme, initialVal, totalSale
                             <span>Total de Vendas:</span>
                             <strong>{money(totalSales)}</strong>
                         </div>
+                        {deposits > 0 && (
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#666', marginBottom: '10px' }}>
+                                <span>Suprimentos:</span>
+                                <strong>{money(deposits)}</strong>
+                            </div>
+                        )}
+                        {withdrawals > 0 && (
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#666', marginBottom: '10px' }}>
+                                <span>Sangrias:</span>
+                                <strong>- {money(withdrawals)}</strong>
+                            </div>
+                        )}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', color: '#666', marginBottom: '10px' }}>
                             <span>10% (Gorjetas):</span>
                             <div style={{ display: 'flex', alignItems: 'center' }}>

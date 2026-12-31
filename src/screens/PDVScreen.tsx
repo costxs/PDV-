@@ -12,6 +12,8 @@ import { KitchenMonitor } from './KitchenMonitor';
 import { CashierStatusBadge } from '../components/CashierStatusBadge';
 import { CloseTableModal } from '../components/CloseTableModal';
 import { QuantityModal } from '../components/QuantityModal';
+import { TableActionModal, type TableAction } from '../components/TableActionModal';
+import { SubscriptionBar } from '../components/Subscription';
 import { ReportsView } from './ReportsView';
 import { FinancialAnalysisView } from './FinancialAnalysisView';
 import { SettingsView } from './SettingsView';
@@ -100,6 +102,8 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
   const [openOrders, setOpenOrders] = useState<any[]>([]);
   const [hasUnsavedItems, setHasUnsavedItems] = useState(false);
   const [isCloseTableModalOpen, setIsCloseTableModalOpen] = useState(false);
+  const [tableAction, setTableAction] = useState<TableAction | null>(null);
+  const [settingsTab, setSettingsTab] = useState('printers');
   const [waiterNames, setWaiterNames] = useState<Record<string, string>>({});
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUserName, setCurrentUserName] = useState<string>('');
@@ -108,6 +112,11 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
 
   const currentOrders = selectedTable ? openOrders.filter((o: any) => o.tableNum === selectedTable) : [];
   const isLocked = mode === 'waiter' && currentOrders.length > 0 && currentOrders[0].waiterId && currentOrders[0].waiterId !== currentUserId;
+
+  // A mesa pode ter mais de um pedido aberto; os valores são a soma deles.
+  const sumOrders = (field: string) => currentOrders.reduce((acc: number, o: any) => acc + (Number(o[field]) || 0), 0);
+  const tableDiscount = sumOrders('discount');
+  const canDiscount = mode === 'admin' || mode === 'cashier';
 
   // --- PRINTERS STATE ---
   const [printers, setPrinters] = useState<any[]>([]);
@@ -218,26 +227,40 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
   };
 
   // --- AÇÕES DO CARRINHO ---
+  const savedItems = (id: number) => openOrders
+    .filter((o: any) => o.tableNum === id)
+    .flatMap((o: any) => o.items.map((item: any) => ({
+      ...item.product,
+      price: item.price, // Preço do lançamento, não o atual do cardápio
+      quantity: item.quantity,
+      observation: item.observation,
+      orderItemId: item.id,
+      tempId: item.id, // Fixo: a lista se atualiza sozinha e o item continua sendo o mesmo
+      saved: true
+    })));
+
   const handleSelectTable = (id: number) => {
     setSelectedTable(id);
     setHasUnsavedItems(false);
+    setCart(savedItems(id));
+  };
 
-    const tableOrders = openOrders.filter((o: any) => o.tableNum === id);
+  // O garçom lançou, transferiu ou retirou algo da mesa aberta aqui: mostra na hora.
+  // Itens ainda não confirmados neste computador são mantidos.
+  useEffect(() => {
+    if (selectedTable) setCart(current => [...savedItems(selectedTable), ...current.filter(i => !i.saved)]);
+  }, [openOrders]);
 
-    if (tableOrders.length > 0) {
-      const formattedCart = tableOrders.flatMap((o: any) => o.items.map((item: any) => ({
-        ...item.product,
-        price: item.price, // Preço do lançamento, não o atual do cardápio
-        quantity: item.quantity,
-        observation: item.observation,
-        orderItemId: item.id,
-        tempId: Math.random(),
-        saved: true
-      })));
-      setCart(formattedCart);
-    } else {
-      setCart([]);
+  const handleTableActionDone = async (message: string, target?: number) => {
+    const from = selectedTable;
+    setTableAction(null);
+    toast.success(message);
+    if (target) {
+      setBillingTables(prev => prev.filter(id => id !== from));
+      setSelectedTable(target);
+      setActiveZone(initialTables.find(t => t.id === target)?.zone ?? activeZone);
     }
+    await loadData();
   };
 
   // 1. Triggered when clicking a product in the list
@@ -433,6 +456,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
             waiterName: currentUserName || 'Atendente',
             createdDate: currentOrders[0]?.createdAt || currentOrders[0]?.created_at || new Date(),
             peopleCount: 1,
+            discount: tableDiscount,
             paperSize: printer.paperSize || '58mm'
           };
 
@@ -537,7 +561,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
     const clientName = hasOrder ? tableOrders[0].clientName : '';
 
     // Check locally first for instant feedback
-    if (billingTables.includes(tableId)) {
+    if (hasOrder && billingTables.includes(tableId)) {
       return { status: 'billing', total: totalOrders, client: clientName };
     }
 
@@ -575,7 +599,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
             const active = activeTopTab === id;
             return (
               <button
-                key={id} type="button" onClick={() => setActiveTopTab(id)} aria-current={active ? 'page' : undefined}
+                key={id} type="button" onClick={() => { setSettingsTab('printers'); setActiveTopTab(id); }} aria-current={active ? 'page' : undefined}
                 style={{ flex: 'none', height: '44px', padding: '0 clamp(8px, 1.1vw, 15px)', border: 'none', borderRadius: '16px 4px 16px 4px', backgroundColor: active ? '#E0D3F0' : 'transparent', color: '#2A1440', fontSize: 'clamp(14px, 1.22vw, 16px)', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
               >
                 {MENU[id]}
@@ -609,6 +633,8 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
           </button>
         </div>
       </header>
+
+      <SubscriptionBar onOpen={() => { setSettingsTab('subscription'); setActiveTopTab('settings'); }} />
 
       {/* --- CONTEÚDO DINÂMICO --- */}
 
@@ -786,12 +812,31 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
                       </div>
                     )}
 
+                    {/* Ações da mesa: só com o pedido todo confirmado, para nada se perder na troca */}
+                    {currentOrders.length > 0 && !hasUnsavedItems && !isLocked && (
+                      <div style={{ display: 'flex', gap: '8px', marginBottom: '18px' }}>
+                        {([['transfer', 'Transferir'], ['merge', 'Juntar'], ...(canDiscount ? [['discount', 'Desconto']] : [])] as [TableAction, string][]).map(([id, label]) => (
+                          <button key={id} type="button" onClick={() => setTableAction(id)} style={{
+                            flex: 1, height: '42px', backgroundColor: 'white', border: '1px solid #8D7BA3', borderRadius: '14px 4px 14px 4px',
+                            color: '#2A1440', fontSize: '15px', fontWeight: 600, cursor: 'pointer'
+                          }}>{label}</button>
+                        ))}
+                      </div>
+                    )}
+
+                    {tableDiscount > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', color: '#2F4A2B', fontSize: '15px', fontWeight: 600 }}>
+                        <span>Desconto{currentOrders[0]?.discountBy ? ` (${currentOrders[0].discountBy.split(' ')[0]})` : ''}</span>
+                        <span>- R$ {tableDiscount.toFixed(2)}</span>
+                      </div>
+                    )}
+
                     {/* Main Total */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '20px' }}>
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <span style={{ color: '#5F5170', fontSize: '14px', marginBottom: '5px' }}>Total</span>
                         <span style={{ fontSize: '32px', fontWeight: 'bold', color: '#2A1440' }}>
-                          R$ {cart.reduce((acc, item) => acc + (item.price * item.quantity), 0).toFixed(2)}
+                          R$ {Math.max(0, cart.reduce((acc, item) => acc + (item.price * item.quantity), 0) - tableDiscount).toFixed(2)}
                         </span>
                       </div>
                     </div>
@@ -918,11 +963,30 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
               <CloseTableModal
                 tableNum={selectedTable}
                 order={{
-                  total: cart.reduce((acc, item) => acc + (item.price * item.quantity), 0),
+                  total: Math.max(0, cart.reduce((acc, item) => acc + (item.price * item.quantity), 0) - tableDiscount),
+                  discount: tableDiscount,
+                  alreadyPaid: sumOrders('paidCash') + sumOrders('paidPix') + sumOrders('paidCard'),
+                  alreadyPaidTip: sumOrders('tip'),
                   items: cart
                 }}
                 onClose={() => setIsCloseTableModalOpen(false)}
                 onConfirm={onConfirmPayment}
+              />
+            )}
+
+            {tableAction && selectedTable && (
+              <TableActionModal
+                key={tableAction}
+                action={tableAction}
+                table={selectedTable}
+                tables={initialTables}
+                busy={new Map(openOrders.map((o: any) => [o.tableNum, o.total]))}
+                order={{
+                  total: sumOrders('total'), discount: tableDiscount, discountReason: currentOrders[0]?.discountReason,
+                  paidCash: sumOrders('paidCash'), paidPix: sumOrders('paidPix'), paidCard: sumOrders('paidCard'),
+                }}
+                onClose={() => setTableAction(null)}
+                onDone={handleTableActionDone}
               />
             )}
 
@@ -939,7 +1003,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer', onOpenSett
       ) : activeTopTab === 'calc' ? (
         <FinancialAnalysisView />
       ) : activeTopTab === 'settings' ? (
-        <SettingsView />
+        <SettingsView key={settingsTab} initialTab={settingsTab} />
             ) : activeTopTab === 'cash' ? (
         <DashboardRouter key="cash" theme={theme} defaultModule="cashier" />
       ) : (

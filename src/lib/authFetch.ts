@@ -20,6 +20,8 @@ export function installAuthFetch() {
       localStorage.removeItem('pdv_user');
       window.location.reload();
     }
+    // Assinatura vencida: o SubscriptionGate troca a tela pela de pagamento.
+    if (response.status === 402) window.dispatchEvent(new Event('pdv-subscription-blocked'));
     return response;
   };
 }

@@ -4,13 +4,14 @@ import { generatePosBillDataHTML } from '../utils/printer';
 import { useSettingsStore, PrinterConfig } from '../store/useSettingsStore';
 import { useAlertStore } from '../store/useAlertStore';
 import {
-    Printer, FileText, Users, Lock, Clock, CreditCard, Settings, ChevronRight, Plus, X, Save, Trash2, Sliders, Network, PlusCircle, Edit
+    Printer, FileText, Users, Lock, Clock, CreditCard, Settings, ChevronRight, Plus, X, Save, Trash2, Sliders, Network, PlusCircle, Edit, CalendarCheck
 } from 'lucide-react';
 import { UsersManagerView } from './UsersManagerView';
+import { SubscriptionSettings } from '../components/Subscription';
 import { API_URL } from '../config';
 
-export const SettingsView = ({ onClose }: { onClose?: () => void }) => {
-    const [activeTab, setActiveTab] = useState('printers'); // Default to printers for dev
+export const SettingsView = ({ initialTab = 'printers' }: { onClose?: () => void; initialTab?: string }) => {
+    const [activeTab, setActiveTab] = useState(initialTab);
 
     const menuItems = [
         { id: 'printers', label: 'Impressoras', icon: <Printer size={20} /> },
@@ -19,6 +20,7 @@ export const SettingsView = ({ onClose }: { onClose?: () => void }) => {
         { id: 'access', label: 'Tipos de acesso', icon: <Lock size={20} /> },
         { id: 'shifts', label: 'Jornadas', icon: <Clock size={20} /> },
         { id: 'payments', label: 'Métodos de pagamento', icon: <CreditCard size={20} /> },
+        { id: 'subscription', label: 'Assinatura', icon: <CalendarCheck size={20} /> },
     ];
 
     return (
@@ -70,6 +72,7 @@ export const SettingsView = ({ onClose }: { onClose?: () => void }) => {
                     {activeTab === 'users' && <UsersManagerView />}
                     {activeTab === 'payments' && <PaymentsSettings />}
                     {activeTab === 'print_options' && <PrintOptionsSettings />}
+                    {activeTab === 'subscription' && <SubscriptionSettings />}
                 </div>
             </div>
         </div>

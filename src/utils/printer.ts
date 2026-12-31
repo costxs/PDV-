@@ -223,19 +223,22 @@ export interface PosBillDataOptions {
   peopleCount?: number;
   tipPercent?: number;
   tipAmount?: number;
+  discount?: number;
   phone?: string;
   version?: string;
   paperSize?: '58mm' | '80mm';
 }
 
 /** Valores da conta, iguais nas duas bobinas. */
-const billTotals = ({ items, peopleCount = 1, tipPercent = 10, tipAmount }: PosBillDataOptions) => {
+const billTotals = ({ items, peopleCount = 1, tipPercent = 10, tipAmount, discount: given = 0 }: PosBillDataOptions) => {
   const subtotal = items.reduce((acc, item) => acc + (Number(item.price) * Number(item.quantity)), 0);
-  const tip = typeof tipAmount === 'number' ? tipAmount : subtotal * (tipPercent / 100);
-  const total = subtotal + tip;
-  // "10%" só aparece quando a gorjeta é mesmo 10% do subtotal.
-  const tipLabel = Math.abs(tip - subtotal * 0.1) < 0.006 ? 'Gorjeta (10%)' : 'Gorjeta';
-  return { subtotal, tip, tipLabel, total, perPerson: total / Math.max(1, peopleCount) };
+  const discount = Math.min(subtotal, Math.max(0, Number(given) || 0));
+  const due = subtotal - discount; // A gorjeta é calculada sobre o que será cobrado.
+  const tip = typeof tipAmount === 'number' ? tipAmount : due * (tipPercent / 100);
+  const total = due + tip;
+  // "10%" só aparece quando a gorjeta é mesmo 10%.
+  const tipLabel = Math.abs(tip - due * 0.1) < 0.006 ? 'Gorjeta (10%)' : 'Gorjeta';
+  return { subtotal, discount, tip, tipLabel, total, perPerson: total / Math.max(1, peopleCount) };
 };
 
 const billMoney = (value: number) => Number(value || 0).toFixed(2).replace('.', ',');
@@ -249,7 +252,7 @@ const printedAt = () => new Date().toLocaleString('pt-BR', { day: '2-digit', mon
 export const generatePosBillDataHTML = (options: PosBillDataOptions, texts?: PrintOptions): string => {
   const { tableNum, items, waiterName = 'Operador', createdDate = new Date(), peopleCount = 1, paperSize = '58mm' } = options;
   const { header, footer, cnpj } = printTexts(texts);
-  const { subtotal, tip, tipLabel, total, perPerson } = billTotals(options);
+  const { subtotal, discount, tip, tipLabel, total, perPerson } = billTotals(options);
   const opened = formatOpenedTime(createdDate);
 
   const row = (left: string, right: string, cls = '') => `<div class="row ${cls}"><span>${left}</span><b>${right}</b></div>`;
@@ -303,6 +306,7 @@ export const generatePosBillDataHTML = (options: PosBillDataOptions, texts?: Pri
 
   <div class="dash"></div>
   ${row('Subtotal', billMoney(subtotal))}
+  ${discount > 0 ? row('Desconto', `-${billMoney(discount)}`) : ''}
   ${tip > 0 ? row(tipLabel, billMoney(tip)) : ''}
   ${row('TOTAL', `R$ ${billMoney(total)}`, 'total')}
   ${peopleCount > 1 ? row(`Por pessoa (${escapeHtml(peopleCount)})`, billMoney(perPerson)) : ''}
@@ -325,7 +329,7 @@ export const generatePosBillData = (options: PosBillDataOptions): any[] => {
 
   const is80 = paperSize === '80mm';
   const { header, footer, cnpj } = printTexts();
-  const { subtotal, tip, tipLabel, total, perPerson } = billTotals(options);
+  const { subtotal, discount, tip, tipLabel, total, perPerson } = billTotals(options);
   const opened = formatOpenedTime(createdDate);
   const fzSmall = is80 ? '24px' : '12px';
   const fzNormal = is80 ? '26px' : '14px';
@@ -360,6 +364,7 @@ export const generatePosBillData = (options: PosBillDataOptions): any[] => {
 
   line();
   columns('Subtotal', billMoney(subtotal));
+  if (discount > 0) columns('Desconto', `-${billMoney(discount)}`);
   if (tip > 0) columns(tipLabel, billMoney(tip));
   data.push({ type: 'text', value: `TOTAL R$ ${billMoney(total)}`, style: { textAlign: 'center', fontFamily: SANS, fontSize: is80 ? '40px' : '22px', fontWeight: '900', margin: '4px 0' } });
   if (peopleCount > 1) columns(`Por pessoa (${peopleCount})`, billMoney(perPerson));
@@ -542,6 +547,7 @@ export const generateCashierReportHTML = (cashier: any, system: any, paperSize: 
   ${flexRowHtml('Fundo Inicial:', safeMoney(cashier.initialVal))}
   ${flexRowHtml('Total Vendas:', safeMoney(system.totalSales))}
   ${flexRowHtml('Total Gorjetas:', safeMoney(system.totalTips))}
+  ${extraLines(system).map(([label, value]) => flexRowHtml(label, safeMoney(value))).join('')}
   <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
   ${flexRowHtml('Dinheiro:', safeMoney(system.expectedCash))}
   ${flexRowHtml('Pix:', safeMoney(system.expectedPix))}
@@ -576,6 +582,11 @@ export const generateCashierReportData = (cashier: any, system: any, paperSize: 
     style: { fontFamily: "'Courier New', Courier, monospace", fontSize: paperSize === '80mm' ? '26px' : '14px', fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' },
   }));
 
+/** Linhas do fechamento que só saem quando houve movimento. */
+const extraLines = (system: any): [string, number][] => ([
+  ['Descontos:', system.totalDiscounts], ['Suprimentos:', system.deposits], ['Sangrias:', -(system.withdrawals || 0)],
+] as [string, number][]).filter(([, value]) => value);
+
 /**
  * Formats a Cashier Closing Report for thermal printer
  */
@@ -609,6 +620,7 @@ export const generateCashierReportText = (
     formatLine('Fundo Inicial:', money(cashier.initialVal), WIDTH),
     formatLine('Total Vendas:', money(system.totalSales), WIDTH),
     formatLine('Total Gorjetas:', money(system.totalTips), WIDTH),
+    ...extraLines(system).map(([label, value]) => formatLine(sanitize(label), money(value), WIDTH)),
     '- - - - - - - - - - - - - - - - '.substring(0, WIDTH),
     formatLine('Dinheiro:', money(system.expectedCash), WIDTH),
     formatLine('Pix:', money(system.expectedPix), WIDTH),

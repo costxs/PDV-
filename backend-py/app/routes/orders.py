@@ -217,8 +217,9 @@ def close_table(payload: Payload, auth: AuthDep, db: DB):
 
     _settle(db, orders, cashier)
     last = orders[-1]
+    # Soma ao que já foi pago em partes; substituir apagaria esses valores do caixa.
     for field, value in paid.items():
-        setattr(last, field, value)
+        setattr(last, field, round((getattr(last, field) + value) * 100) / 100)
     db.commit()
     db.refresh(last)
     notify_order(rid, last.id)

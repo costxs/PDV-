@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Unlock, Lock, History, AlertCircle, Printer, Clock } from 'lucide-react';
 import { OpenCashierModal } from '../components/OpenCashierModal';
 import { NewCountModal } from '../components/NewCountModal';
+import { CashMovementModal } from '../components/CashMovementModal';
 import { useAlertStore } from '../store/useAlertStore';
 import { generateCashierReportData, generateCashierReportHTML } from '../utils/printer';
 
@@ -18,6 +19,7 @@ export const CashierView: React.FC<any> = ({ theme }) => {
     // Controles de Modal
     const [isOpenModalVisible, setIsOpenModalVisible] = useState(false);
     const [isCloseModalVisible, setIsCloseModalVisible] = useState(false);
+    const [movementType, setMovementType] = useState<'SANGRIA' | 'SUPRIMENTO' | null>(null);
     const { showAlert, showConfirm } = useAlertStore();
 
     // Carrega dados ao abrir a tela ou mudar jornada
@@ -210,7 +212,17 @@ export const CashierView: React.FC<any> = ({ theme }) => {
 
                         <div style={{ height: '1px', width: '100%', background: '#F0F0F0' }} />
 
-                        <div style={{ display: 'flex', gap: '15px' }}>
+                        {activeCashier.drawer !== undefined && (
+                            <div>
+                                <div style={{ fontSize: '15px', color: '#4A3560' }}>Dinheiro na gaveta</div>
+                                <div style={{ fontSize: '34px', fontWeight: 700, color: '#2A1440' }}>{money(activeCashier.drawer)}</div>
+                            </div>
+                        )}
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '12px' }}>
+                            {activeCashier.drawer !== undefined && ([['SANGRIA', 'Sangria'], ['SUPRIMENTO', 'Suprimento']] as const).map(([type, label]) => (
+                                <button key={type} type="button" onClick={() => setMovementType(type)} style={{ minHeight: '46px', padding: '0 24px', border: '1px solid #8D7BA3', borderRadius: '16px 4px 16px 4px', backgroundColor: 'white', color: '#2A1440', fontSize: '15px', fontWeight: 700, cursor: 'pointer' }}>{label}</button>
+                            ))}
                             <button
                                 onClick={() => setIsCloseModalVisible(true)}
                                 style={{
@@ -225,6 +237,17 @@ export const CashierView: React.FC<any> = ({ theme }) => {
                         <div style={{ marginTop: '10px', color: '#555' }}>
                             <strong>10% Acumulado: </strong> {money(tipsData.total)}
                         </div>
+                        {activeCashier.movements?.length > 0 && (
+                            <div style={{ width: '100%', textAlign: 'left' }}>
+                                <h3 style={{ fontSize: '18px', color: '#2A1440', margin: '6px 0 4px' }}>Entradas e saídas da gaveta</h3>
+                                {[...activeCashier.movements].reverse().map((m: any) => (
+                                    <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', padding: '12px 0', borderBottom: '1px solid #DDD3E8', fontSize: '15px', color: '#2A1440' }}>
+                                        <span>{m.type === 'SANGRIA' ? 'Sangria' : 'Suprimento'}{m.reason ? `: ${m.reason}` : ''}<br /><span style={{ fontSize: '13px', color: '#5F5170' }}>{m.userName}, {date(m.createdAt)}</span></span>
+                                        <strong style={{ whiteSpace: 'nowrap', color: m.type === 'SANGRIA' ? '#8C1D18' : '#2F4A2B' }}>{m.type === 'SANGRIA' ? '-' : '+'} {money(m.amount)}</strong>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 ) : (
                     // --- ESTADO: CAIXA FECHADO ---
@@ -301,6 +324,15 @@ export const CashierView: React.FC<any> = ({ theme }) => {
                 />
             )}
 
+            {movementType && activeCashier && (
+                <CashMovementModal
+                    type={movementType}
+                    drawer={activeCashier.drawer ?? 0}
+                    onClose={() => setMovementType(null)}
+                    onDone={() => { setMovementType(null); loadData(); }}
+                />
+            )}
+
             {isCloseModalVisible && activeCashier && (
                 <NewCountModal
                     onClose={() => setIsCloseModalVisible(false)}
@@ -310,6 +342,8 @@ export const CashierView: React.FC<any> = ({ theme }) => {
                     initialVal={activeCashier.initialVal}
                     totalSales={activeCashier.totalSales || 0} // Vem do backend agora
                     totalTips={tipsData.total || 0} // Gorjetas acumuladas
+                    deposits={activeCashier.deposits}
+                    withdrawals={activeCashier.withdrawals}
                 />
             )}
         </div>

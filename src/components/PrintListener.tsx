@@ -62,7 +62,8 @@ export function PrintListener() {
                                 orderId: orderData.id || orderId,
                                 waiterName,
                                 createdDate: orderData.createdAt || orderData.created_at || new Date(),
-                                peopleCount: 1
+                                peopleCount: 1,
+                                discount: Number(orderData.discount) || 0
                             };
                         }
 

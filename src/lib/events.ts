@@ -13,6 +13,7 @@ export type ServerEvent =
       waiterName?: string;
       createdAt?: string;
       items?: { name: string; quantity: number; price: number }[];
+      discount?: number;
     };
 
 type Listener = (event: ServerEvent) => void;

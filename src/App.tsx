@@ -7,6 +7,7 @@ import { SettingsView } from './screens/SettingsView';
 import { PrintListener } from './components/PrintListener';
 import { UpdateNotifier } from './components/UpdateNotifier';
 import { AlertModal } from './components/AlertModal';
+import { SubscriptionGate } from './components/Subscription';
 
 type UserRole = 'owner' | 'cook' | 'waiter' | 'cashier' | 'customer';
 type AppView = 'main' | 'settings';
@@ -69,17 +70,17 @@ function App() {
 
   if (currentView === 'settings') {
     return (
-      <>
+      <SubscriptionGate>
         <Toaster position="top-center" richColors />
         <UpdateNotifier />
         <AlertModal />
         <SettingsView onClose={() => setCurrentView('main')} />
-      </>
+      </SubscriptionGate>
     );
   }
 
   return (
-    <>
+    <SubscriptionGate>
       <Toaster position="top-center" richColors />
       <UpdateNotifier />
       <PrintListener />
@@ -95,7 +96,7 @@ function App() {
       ) : (
         <PDVMainScreen mode="customer" onOpenSettings={() => setCurrentView('settings')} />
       )}
-    </>
+    </SubscriptionGate>
   );
 }
 
