@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Teste de impressora Bluetooth</title>
+<style>
+  :root { --roxo:#630ed4; --roxo-claro:#f1e9fd; --texto:#1d1a24; --suave:#625c6e; --linha:#ddd6e8; --fundo:#faf8fd; --cartao:#fff; --ok:#11713a; --erro:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --roxo:#b48bff; --roxo-claro:#2e2342; --texto:#f0ecf7; --suave:#b3abc2; --linha:#40364f; --fundo:#16121d; --cartao:#201a2a; --ok:#6fd598; --erro:#ff9d95; }
+    .principal { color:#1c0b38 !important; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fundo); color:var(--texto); font:16px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:calc(20px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom)); }
+  h1 { font-size:24px; line-height:1.2; margin:0 0 16px; }
+  h2 { font-size:18px; margin:0 0 4px; }
+  p { margin:0 0 12px; color:var(--suave); }
+  section { background:var(--cartao); border:1px solid var(--linha); border-radius:14px; padding:16px; margin-bottom:14px; }
+  button, select { font:inherit; min-height:48px; width:100%; border-radius:10px; border:1px solid var(--linha); background:var(--cartao); color:var(--texto); padding:10px 14px; }
+  button { font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button:focus-visible, select:focus-visible, summary:focus-visible { outline:3px solid var(--roxo); outline-offset:2px; }
+  .principal { background:var(--roxo); color:#fff; border-color:var(--roxo); }
+  .botoes { display:grid; gap:10px; }
+  .dupla { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  label { display:block; font-size:14px; color:var(--suave); margin-top:12px; }
+  label select { margin-top:4px; font-size:16px; }
+  #estado { font-weight:600; margin:0 0 12px; color:var(--texto); overflow-wrap:anywhere; }
+  #estado.ok { color:var(--ok); } #estado.erro { color:var(--erro); }
+  #aviso { background:var(--roxo-claro); border-color:transparent; }
+  #aviso p { color:var(--texto); }
+  #aviso a { color:var(--roxo); font-weight:600; }
+  #contagem { margin:10px 0 0; min-height:1.45em; color:var(--texto); }
+  summary { cursor:pointer; font-weight:600; min-height:32px; }
+  #registro { font:13px/1.5 ui-monospace,Menlo,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:300px; overflow:auto; margin:8px 0 12px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Teste de impressora Bluetooth</h1>
+
+  <section id="aviso" hidden>
+    <h2 id="avisoTitulo"></h2>
+    <p id="avisoTexto"></p>
+    <a id="avisoLink" href="https://apps.apple.com/app/id1492822055" hidden>Abrir o Bluefy na App Store</a>
+  </section>
+
+  <section>
+    <h2>1. Conectar</h2>
+    <p>Ligue a impressora e deixe-a perto do celular.</p>
+    <p id="estado" role="status">Nenhuma impressora conectada</p>
+    <div class="botoes">
+      <button id="conectar" class="principal">Conectar impressora</button>
+      <button id="desconectar" hidden>Desconectar</button>
+    </div>
+    <label>Largura do papel
+      <select id="papel"><option value="32">58 mm</option><option value="48">80 mm</option></select>
+    </label>
+    <details style="margin-top:14px">
+      <summary>Ajustes, se sair errado ou não sair nada</summary>
+      <label>Canal de impressão
+        <select id="canal" disabled><option>Conecte primeiro</option></select>
+      </label>
+      <label>Tamanho de cada envio
+        <select id="bloco"><option value="20">20 bytes (mais compatível)</option><option value="100">100 bytes (mais rápido)</option><option value="180">180 bytes (o mais rápido)</option></select>
+      </label>
+      <label>Pausa entre envios
+        <select id="pausa"><option value="20">Normal</option><option value="60">Maior, se faltar texto</option></select>
+      </label>
+      <label>Corte do papel
+        <select id="corte"><option value="0">Sem guilhotina</option><option value="1">Cortar no fim</option></select>
+      </label>
+    </details>
+  </section>
+
+  <section>
+    <h2>2. Imprimir</h2>
+    <p>Comece pelo teste simples. Os outros imitam os cupons do PDV.</p>
+    <div class="botoes">
+      <button class="principal imprime" data-teste="simples" disabled>Imprimir teste simples</button>
+      <div class="dupla">
+        <button class="imprime" data-teste="cozinha" disabled>Comanda</button>
+        <button class="imprime" data-teste="conta" disabled>Conta da mesa</button>
+      </div>
+      <button class="imprime" data-teste="acentos" disabled>Teste de acentos</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Impressão automática</h2>
+    <p>Imprime 3 comandas, uma a cada 20 segundos, sem você tocar em nada. Faça uma vez com o app aberto e outra com o celular bloqueado.</p>
+    <button id="auto" disabled>Iniciar teste automático</button>
+    <p id="contagem" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Registro</h2>
+    <p>Se algo falhar, copie e cole na conversa.</p>
+    <div id="registro"></div>
+    <button id="copiar">Copiar registro</button>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- Registro ---------- */
+const linhas = [];
+function log(texto) {
+  linhas.push(new Date().toLocaleTimeString('pt-BR') + '  ' + texto);
+  $('registro').textContent = linhas.join('\n');
+  $('registro').scrollTop = $('registro').scrollHeight;
+}
+const motivo = (e) => (e && (e.message || e.name)) || String(e);
+function estado(texto, classe) { $('estado').textContent = texto; $('estado').className = classe || ''; }
+
+/* ---------- Serviços BLE usados por impressoras térmicas ---------- */
+const curto = (h) => '0000' + h + '-0000-1000-8000-00805f9b34fb';
+const SERVICOS = [
+  curto('18f0'), curto('ff00'), curto('ffe0'), curto('fff0'), curto('ff80'), curto('ff12'), curto('fee7'), curto('ae30'),
+  '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+  'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+];
+// Canais de escrita conhecidos, do mais provável para o menos.
+const PREFERIDOS = [
+  curto('2af1'), curto('ff02'), '49535343-8841-43f4-a8d4-ecbe34729bb3',
+  'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f', curto('ffe1'), curto('fff2'), curto('ff82'),
+  '6e400002-b5a3-f393-e0a9-e50e24dcca9e',
+];
+const abreviar = (u) => (/^0000....-0000-1000-8000-00805f9b34fb$/.test(u) ? u.slice(4, 8) : u);
+
+let aparelho = null, canais = [], canal = null;
+let saidaPedida = false, reconectando = false, automatico = false;
+
+function habilitar(sim) {
+  document.querySelectorAll('.imprime').forEach((b) => { b.disabled = !sim; });
+  $('auto').disabled = !sim && !automatico;
+  $('desconectar').hidden = !aparelho;
+  $('conectar').textContent = aparelho ? 'Trocar impressora' : 'Conectar impressora';
+}
+
+async function listarServicos(gatt) {
+  try {
+    const todos = await gatt.getPrimaryServices();
+    if (todos.length) return todos;
+  } catch (e) { log('Lista geral de serviços indisponível: ' + motivo(e)); }
+  const achados = [];
+  for (const uuid of SERVICOS) {
+    try { achados.push(await gatt.getPrimaryService(uuid)); } catch { /* a impressora não tem este serviço */ }
+  }
+  return achados;
+}
+
+async function abrirCanal(alvo) {
+  const gatt = await alvo.gatt.connect();
+  const servicos = await listarServicos(gatt);
+  const lista = [];
+  for (const s of servicos) {
+    let caracteristicas = [];
+    try { caracteristicas = await s.getCharacteristics(); } catch (e) { log('Serviço ' + abreviar(s.uuid) + ': ' + motivo(e)); }
+    for (const c of caracteristicas) {
+      const modos = ['read', 'write', 'writeWithoutResponse', 'notify'].filter((p) => c.properties[p]);
+      log('Serviço ' + abreviar(s.uuid) + ' > canal ' + abreviar(c.uuid) + ' [' + modos.join(', ') + ']');
+      if (c.properties.write || c.properties.writeWithoutResponse) lista.push({ c, nome: abreviar(s.uuid) + ' / ' + abreviar(c.uuid) });
+    }
+  }
+  if (!lista.length) {
+    try { alvo.gatt.disconnect(); } catch { /* já estava fora */ }
+    throw new Error('Conectou, mas não achei um canal de impressão. Pode não ser uma impressora BLE.');
+  }
+  const peso = (x) => { const i = PREFERIDOS.indexOf(x.c.uuid); return i < 0 ? 99 : i; };
+  lista.sort((a, b) => peso(a) - peso(b));
+  // Na reconexão, mantém o canal que a pessoa tinha escolhido.
+  const escolhido = canal ? lista.findIndex((x) => x.c.uuid === canal.uuid) : 0;
+  canais = lista;
+  $('canal').replaceChildren(...lista.map((x, i) => new Option(x.nome, String(i))));
+  $('canal').value = String(Math.max(0, escolhido));
+  $('canal').disabled = false;
+  canal = canais[Number($('canal').value)].c;
+  log('Canal em uso: ' + abreviar(canal.uuid));
+}
+
+async function conectar() {
+  if (!navigator.bluetooth) return;
+  let novo;
+  try {
+    // Precisa vir direto do toque, sem nenhuma espera antes.
+    novo = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICOS });
+  } catch (e) {
+    log('Busca encerrada: ' + motivo(e));
+    if (!aparelho) estado('Nenhuma impressora escolhida');
+    return;
+  }
+  if (aparelho && aparelho !== novo) {
+    aparelho.removeEventListener('gattserverdisconnected', aoCair);
+    try { aparelho.gatt.disconnect(); } catch { /* já estava fora */ }
+  }
+  novo.removeEventListener('gattserverdisconnected', aoCair);
+  const nome = novo.name || 'Aparelho sem nome';
+  aparelho = null; canal = null; saidaPedida = false;
+  $('conectar').disabled = true;
+  habilitar(false);
+  estado('Conectando em ' + nome + '…');
+  log('Escolhido: ' + nome);
+  try {
+    await abrirCanal(novo);
+    aparelho = novo;
+    novo.addEventListener('gattserverdisconnected', aoCair);
+    estado('Conectada: ' + nome, 'ok');
+    log('Conectado');
+    habilitar(true);
+  } catch (e) {
+    estado(motivo(e), 'erro');
+    log('Falha ao conectar: ' + motivo(e));
+    habilitar(false);
+  } finally { $('conectar').disabled = false; }
+}
+
+async function aoCair() {
+  if (saidaPedida || reconectando) return;
+  reconectando = true;
+  const alvo = aparelho;
+  habilitar(false);
+  log('A conexão caiu');
+  for (let i = 1; i <= 5 && aparelho === alvo && !saidaPedida; i++) {
+    estado('Conexão perdida. Tentando de novo (' + i + ' de 5)…', 'erro');
+    await espera(i * 1500);
+    if (aparelho !== alvo || saidaPedida) break;
+    try {
+      await abrirCanal(alvo);
+      estado('Conectada: ' + (alvo.name || 'Aparelho sem nome'), 'ok');
+      log('Reconectado na tentativa ' + i);
+      habilitar(true);
+      reconectando = false;
+      return;
+    } catch (e) { log('Tentativa ' + i + ': ' + motivo(e)); }
+  }
+  reconectando = false;
+  if (aparelho === alvo && !saidaPedida) {
+    aparelho = null;
+    estado('A conexão caiu. Toque em Conectar impressora.', 'erro');
+    habilitar(false);
+  }
+}
+
+function desconectar() {
+  saidaPedida = true; automatico = false;
+  try { aparelho.gatt.disconnect(); } catch { /* já estava fora */ }
+  aparelho = null; canal = null; canais = [];
+  $('canal').replaceChildren(new Option('Conecte primeiro')); $('canal').disabled = true;
+  estado('Nenhuma impressora conectada');
+  log('Desconectado');
+  habilitar(false);
+}
+
+/* ---------- ESC/POS ---------- */
+const semAcento = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '?');
+
+class Cupom {
+  constructor() { this.b = [0x1b, 0x40]; this.col = Number($('papel').value); }
+  cmd(...x) { this.b.push(...x); return this; }
+  centro(s) { return this.cmd(0x1b, 0x61, s ? 1 : 0); }
+  negrito(s) { return this.cmd(0x1b, 0x45, s ? 1 : 0); }
+  grande(s) { return this.cmd(0x1d, 0x21, s ? 0x11 : 0); }
+  alto(s) { return this.cmd(0x1d, 0x21, s ? 0x01 : 0); }
+  linha(t = '') { for (const ch of semAcento(t)) this.b.push(ch.charCodeAt(0)); return this.cmd(0x0a); }
+  traco() { return this.linha('-'.repeat(this.col)); }
+  lados(a, b) {
+    a = semAcento(a).slice(0, this.col - b.length - 1);
+    return this.linha(a + ' '.repeat(this.col - a.length - b.length) + b);
+  }
+  fim() {
+    this.cmd(0x0a, 0x0a, 0x0a);
+    if ($('corte').value === '1') this.cmd(0x1d, 0x56, 0x42, 0x00);
+    return new Uint8Array(this.b);
+  }
+}
+const hora = () => new Date().toLocaleTimeString('pt-BR');
+const reais = (v) => v.toFixed(2).replace('.', ',');
+
+const TESTES = {
+  simples() {
+    return new Cupom().centro(1).negrito(1).grande(1).linha('FUNCIONOU').grande(0).negrito(0)
+      .linha('Impressora conectada').linha(hora()).centro(0).traco()
+      .linha('A linha acima deve ocupar').linha('a largura toda do papel.').fim();
+  },
+  cozinha(n) {
+    const c = new Cupom().centro(1).linha('*** TESTE ***').negrito(1).grande(1).linha('MESA ' + (n || 7)).grande(0).negrito(0)
+      .linha('GARCOM: TESTE').linha(n ? 'AUTOMATICA ' + n + ' DE 3 - ' + hora() : hora()).centro(0).traco();
+    c.negrito(1).alto(1).linha('2X X-SALADA').alto(0).linha('OBS: SEM CEBOLA').linha().alto(1).linha('1X SUCO DE CUPUACU').alto(0).negrito(0);
+    return c.traco().fim();
+  },
+  conta() {
+    const itens = [['2x X-Salada', 36], ['1x Suco de cupuaçu', 9.5], ['1x Porção de batata', 22]];
+    const soma = itens.reduce((s, i) => s + i[1], 0), taxa = soma * 0.1;
+    const c = new Cupom().centro(1).linha('*** TESTE ***').negrito(1).linha('CONFERENCIA DE MESA').linha('MESA 7').negrito(0).linha(hora()).centro(0).traco();
+    itens.forEach(([nome, v]) => c.lados(nome, reais(v)));
+    return c.traco().lados('Subtotal', reais(soma)).lados('Gorjeta (10%)', reais(taxa))
+      .negrito(1).alto(1).lados('TOTAL R$', reais(soma + taxa)).alto(0).negrito(0)
+      .traco().centro(1).linha('Sem valor fiscal').centro(0).fim();
+  },
+  acentos() {
+    // "ação pão café" em cada tabela de caracteres.
+    const c = new Cupom().linha('Qual linha saiu certa?').linha('(acao, pao, cafe com acento)').traco();
+    const p850 = [0x61,0x87,0xc6,0x6f,0x20,0x70,0xc6,0x6f,0x20,0x63,0x61,0x66,0x82];
+    const p860 = [0x61,0x87,0x84,0x6f,0x20,0x70,0x84,0x6f,0x20,0x63,0x61,0x66,0x82];
+    const p1252 = [0x61,0xe7,0xe3,0x6f,0x20,0x70,0xe3,0x6f,0x20,0x63,0x61,0x66,0xe9];
+    [['A', 2, p850], ['B', 3, p860], ['C', 16, p1252], ['D', 19, p850]].forEach(([letra, tabela, bytes]) => {
+      c.cmd(0x1b, 0x74, tabela).cmd(letra.charCodeAt(0), 0x3a, 0x20, ...bytes, 0x0a);
+    });
+    return c.cmd(0x1b, 0x74, 0).fim();
+  },
+};
+
+/* ---------- Envio: um cupom por vez, em blocos pequenos ---------- */
+let fila = Promise.resolve();
+function enviar(bytes, nome) {
+  const tarefa = fila.then(async () => {
+    if (!canal || !aparelho || !aparelho.gatt.connected) throw new Error('impressora desconectada');
+    const c = canal, bloco = Number($('bloco').value), pausa = Number($('pausa').value);
+    const inicio = performance.now();
+    for (let i = 0; i < bytes.length; i += bloco) {
+      const parte = bytes.slice(i, i + bloco);
+      if (c.properties.writeWithoutResponse && c.writeValueWithoutResponse) await c.writeValueWithoutResponse(parte);
+      else if (c.properties.write && c.writeValueWithResponse) await c.writeValueWithResponse(parte);
+      else await c.writeValue(parte);
+      await espera(pausa);
+    }
+    log(nome + ': ' + bytes.length + ' bytes enviados em ' + ((performance.now() - inicio) / 1000).toFixed(1) + ' s');
+  });
+  fila = tarefa.catch(() => {}); // uma falha não trava os próximos
+  return tarefa;
+}
+
+document.querySelectorAll('.imprime').forEach((botao) => botao.addEventListener('click', async () => {
+  const nome = botao.textContent;
+  botao.disabled = true;
+  try {
+    await enviar(TESTES[botao.dataset.teste](), nome);
+    estado('Enviado: ' + nome + '. Confira o papel.', 'ok');
+  } catch (e) {
+    log('Falha em ' + nome + ': ' + motivo(e));
+    estado('Não imprimiu: ' + motivo(e), 'erro');
+  }
+  botao.disabled = !(aparelho && aparelho.gatt.connected);
+}));
+
+/* ---------- Teste automático ---------- */
+async function testeAutomatico() {
+  if (automatico) { automatico = false; return; }
+  automatico = true;
+  $('auto').textContent = 'Parar teste automático';
+  log('Teste automático iniciado');
+  let trava = null, certos = 0, feitos = 0;
+  try { trava = await navigator.wakeLock.request('screen'); } catch { log('Este navegador não mantém a tela ligada sozinho'); }
+  for (let n = 1; n <= 3 && automatico; n++) {
+    const alvo = Date.now() + 20000;
+    while (automatico && Date.now() < alvo) {
+      $('contagem').textContent = 'Comanda ' + n + ' de 3 em ' + Math.ceil((alvo - Date.now()) / 1000) + ' s';
+      await espera(250);
+    }
+    if (!automatico) break;
+    const atraso = Math.round((Date.now() - alvo) / 1000);
+    if (atraso > 2) log('Comanda ' + n + ' atrasou ' + atraso + ' s: o celular pausou a página');
+    feitos++;
+    try { await enviar(TESTES.cozinha(n), 'Automática ' + n); certos++; }
+    catch (e) { log('Automática ' + n + ' falhou: ' + motivo(e)); }
+  }
+  const completo = automatico;
+  automatico = false;
+  if (trava) trava.release().catch(() => {});
+  $('auto').textContent = 'Iniciar teste automático';
+  $('contagem').textContent = completo ? certos + ' de 3 comandas enviadas. Confira o papel.' : 'Teste interrompido. ' + certos + ' enviada(s).';
+  log('Teste automático: ' + certos + ' de ' + feitos + ' enviadas');
+  habilitar(!!(aparelho && aparelho.gatt.connected));
+}
+
+/* ---------- Ligações ---------- */
+$('conectar').addEventListener('click', conectar);
+$('desconectar').addEventListener('click', desconectar);
+$('auto').addEventListener('click', testeAutomatico);
+$('canal').addEventListener('change', () => { canal = canais[Number($('canal').value)].c; log('Canal trocado: ' + abreviar(canal.uuid)); });
+$('copiar').addEventListener('click', async () => {
+  const texto = navigator.userAgent + '\n' + linhas.join('\n');
+  let ok = false;
+  try { await navigator.clipboard.writeText(texto); ok = true; } catch {
+    const t = document.createElement('textarea');
+    t.value = texto; document.body.append(t); t.select();
+    try { ok = document.execCommand('copy'); } catch { /* sem suporte */ }
+    t.remove();
+  }
+  $('copiar').textContent = ok ? 'Copiado' : 'Não deu para copiar: selecione o texto acima';
+  setTimeout(() => { $('copiar').textContent = 'Copiar registro'; }, 2500);
+});
+document.addEventListener('visibilitychange', () => log(document.hidden ? 'Página foi para segundo plano' : 'Página voltou para a tela'));
+
+(function verificar() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  log('Bluetooth no navegador: ' + (navigator.bluetooth ? 'sim' : 'não') + ' | HTTPS: ' + (window.isSecureContext ? 'sim' : 'não'));
+  if (navigator.bluetooth) return;
+  $('conectar').disabled = true;
+  $('aviso').hidden = false;
+  if (!window.isSecureContext) {
+    $('avisoTitulo').textContent = 'Abra por um endereço https';
+    $('avisoTexto').textContent = 'O Bluetooth só funciona com a página publicada em um site https. Abrir o arquivo direto não serve.';
+  } else if (ios) {
+    $('avisoTitulo').textContent = 'Abra esta página no Bluefy';
+    $('avisoTexto').textContent = 'O Safari e o Chrome do iPhone não acessam o Bluetooth. Instale o Bluefy e abra este mesmo endereço dentro dele.';
+    $('avisoLink').hidden = false;
+  } else {
+    $('avisoTitulo').textContent = 'Este navegador não acessa o Bluetooth';
+    $('avisoTexto').textContent = 'No Android ou no computador, abra esta página no Chrome.';
+  }
+})();
+</script>
+</body>
+</html>

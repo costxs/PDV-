@@ -1260,8 +1260,23 @@ const SalesView = ({ theme }: any) => {
     try {
       const rid = getRidParam();
       const shiftParams = selectedShift ? `&start=${selectedShift.startTime}&end=${selectedShift.endTime}` : '';
-      const res = await fetch(`${API_URL}/cashier/active-sales${rid}${shiftParams}`);
-      const data = await res.json();
+      const [cashierRes, salesRes] = await Promise.all([
+        fetch(`${API_URL}/cashier/status${rid}`),
+        fetch(`${API_URL}/cashier/active-sales${rid}${shiftParams}`),
+      ]);
+      if (!cashierRes.ok || !salesRes.ok) throw new Error('Resposta inválida da API');
+      const openCashier = await cashierRes.json();
+      let data: any[] = await salesRes.json();
+
+      // A tela zera a cada fechamento de caixa. Com o caixa aberto, a API já manda só as vendas dele.
+      // Com o caixa fechado ela manda as últimas 24h: fica só o que foi lançado depois do fechamento.
+      if (!openCashier) {
+        const historyRes = await fetch(`${API_URL}/cashier/history${rid}`);
+        if (!historyRes.ok) throw new Error('Resposta inválida da API');
+        const closed: any[] = await historyRes.json();
+        const lastClosing = Math.max(0, ...closed.map((c) => (c.closedAt ? new Date(c.closedAt).getTime() : 0)));
+        data = data.filter((s) => new Date(s.createdAt).getTime() > lastClosing);
+      }
       setSales(data);
     } catch (error) {
       console.error("Erro ao buscar vendas", error);
