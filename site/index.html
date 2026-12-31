@@ -332,7 +332,7 @@ details p{padding:0 40px 20px 0;color:var(--texto)}
     // Sombra no chão
     const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(128, 128, 20, 128, 128, 128);
     gr.addColorStop(0, 'rgba(42,20,64,.5)'); gr.addColorStop(0.55, 'rgba(42,20,64,.2)'); gr.addColorStop(1, 'rgba(42,20,64,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 256, 256);
-    const sombra = new T.Mesh(new T.PlaneGeometry(L * 1.5, P * 1.65), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), transparent: true, depthWrite: false })); sombra.rotation.x = -Math.PI / 2; sombra.position.y = -0.01; note.add(sombra);
+    const sombra = new T.Mesh(new T.PlaneGeometry(L * 1.24, P * 1.36), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), transparent: true, depthWrite: false })); sombra.rotation.x = -Math.PI / 2; sombra.position.y = -0.01; note.add(sombra);
 
     const passo = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const mistura = (a, b, t) => a + (b - a) * t;
