@@ -86,7 +86,24 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer' }) => {
   // --- ESTADOS DO PEDIDO ---
   const [cart, setCart] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [billingTables, setBillingTables] = useState<number[]>([]);
+  // Mesas que foram para o pagamento. A chave leva pedido e total: se a mesa mudar, ela volta a Ocupada.
+  const [billingTables, setBillingTables] = useState<string[]>([]);
+  const billingKey = (table: number) => {
+    const orders = openOrders.filter((o: any) => o.tableNum === table);
+    return orders.length ? `${orders[0].id}:${table}:${orders.reduce((sum: number, o: any) => sum + o.total, 0).toFixed(2)}` : '';
+  };
+  const markBilling = (table: number) => {
+    const key = billingKey(table);
+    if (key) setBillingTables(prev => prev.includes(key) ? prev : [...prev.slice(-99), key]);
+  };
+  const markBillingRef = useRef(markBilling);
+  markBillingRef.current = markBilling;
+  useEffect(() => {
+    // O PrintListener avisa quando o controle pedido pelo app do garçom chega para imprimir.
+    const onBilling = (e: Event) => markBillingRef.current((e as CustomEvent).detail.tableNum);
+    window.addEventListener('table-billing', onBilling);
+    return () => window.removeEventListener('table-billing', onBilling);
+  }, []);
   const [printingBill, setPrintingBill] = useState(false);
   const printedBills = useRef(new Set<string>()); // pedido:mesa com controle já impresso neste computador
 
@@ -245,11 +262,9 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer' }) => {
   }, [openOrders]);
 
   const handleTableActionDone = async (message: string, target?: number) => {
-    const from = selectedTable;
     setTableAction(null);
     toast.success(message);
     if (target) {
-      setBillingTables(prev => prev.filter(id => id !== from));
       setSelectedTable(target);
       setActiveZone(initialTables.find(t => t.id === target)?.zone ?? activeZone);
     }
@@ -450,6 +465,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer' }) => {
         printedBills.current.delete(billKey); // Não saiu: o próximo Fechar mesa tenta de novo.
         return;
       }
+      markBilling(selectedTable);
       if (asked) toast.success(`Controle da mesa ${selectedTable} impresso.`);
       // Avisa o app do garçom que já saiu. Servidor anterior à 1.9.3 não manda billPrint e imprimiria outra via.
       if (order.billPrint !== undefined) {
@@ -466,11 +482,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer' }) => {
   const handleCloseTable = async () => {
     if (!selectedTable) return;
 
-    // --- VISUAL FEEDBACK: Change table color to purple (billing) ---
-    if (!billingTables.includes(selectedTable)) {
-      setBillingTables(prev => [...prev, selectedTable]);
-    }
-
+    markBilling(selectedTable);
     if (!billPrinted) printBill(false);
 
     // SEMPRE abre o modal de fechamento, mesmo se a impressora falhar
@@ -497,9 +509,6 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer' }) => {
         // 2. LIMPEZA TOTAL (Isso impede a mesa de "voltar")
         setCart([]); // Zera os itens da lateral
 
-        // Remove from billingTables since it's now closed/free
-        setBillingTables(prev => prev.filter(id => id !== selectedTable));
-
         setSelectedTable(null); // Fecha a barra lateral
 
         // 3. Recarrega do zero (A mesa vai ficar verde aqui)
@@ -524,8 +533,9 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer' }) => {
     const totalOrders = tableOrders.reduce((acc: number, o: any) => acc + o.total, 0);
     const clientName = hasOrder ? tableOrders[0].clientName : '';
 
-    // Check locally first for instant feedback
-    if (hasOrder && billingTables.includes(tableId)) {
+    // Pagando: o controle de mesa saiu e nada mudou depois, ou alguém abriu o pagamento neste computador.
+    const bill = tableOrders[0]?.billPrint;
+    if (hasOrder && ((bill && !bill.changed) || billingTables.includes(billingKey(tableId)))) {
       return { status: 'billing', total: totalOrders, client: clientName };
     }
 
