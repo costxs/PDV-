@@ -4,11 +4,18 @@ import { printLogo, printSymbol } from './brandPaths';
 import { formatCnpj } from './cnpj';
 import { PRINT_FONT } from './printFont';
 
+// Espaço em branco no topo, em mm (Ajustes > Dados da impressão). Entre a cabeça e a guilhotina a impressora
+// já deixa cerca de 1 cm em branco, então o padrão é zero; serve só para quem tiver o cabeçalho cortado.
+const topSpace = (options: PrintOptions | undefined = useSettingsStore.getState().printOptions) => Math.min(20, Math.max(0, Number(options?.topSpace) || 0));
+// Linha vazia com essa altura, para a bobina de 58mm.
+const topLine = () => topSpace() ? [{ type: 'text', value: ' ', style: { height: `${topSpace()}mm` } }] : [];
+
 // Cabeçalho e rodapé vêm de Configurações > Cabeçalho e Rodapé (vazio = não imprime a linha).
 const printTexts = (options: PrintOptions | undefined = useSettingsStore.getState().printOptions) => ({
   header: (options?.restaurantName || '').trim(),
   footer: (options?.footerMessage || '').trim(),
   cnpj: options?.cnpj ? formatCnpj(options.cnpj) : '',
+  top: topSpace(options),
 });
 
 // Hora em que a mesa foi aberta (primeiro pedido lançado): só HH:MM.
@@ -42,7 +49,7 @@ const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (
  */
 export const generateKitchenHTML = (data: KitchenTicketOptions, texts?: PrintOptions) => {
   const { tableNum, items, waiterName = '', paperSize = '58mm' } = data;
-  const { header } = printTexts(texts);
+  const { header, top } = printTexts(texts);
   const opened = formatOpenedTime(data.openedAt);
   const is80 = paperSize === '80mm';
 
@@ -55,24 +62,24 @@ export const generateKitchenHTML = (data: KitchenTicketOptions, texts?: PrintOpt
 <style>
   @font-face { font-family: 'Overlock'; font-weight: 900; src: url(${PRINT_FONT}) format('woff2'); }
   @page { margin: 0; }
-  body { margin: 0; padding: 10px 20px 10px 5px; width: ${is80 ? '72mm' : '58mm'}; box-sizing: border-box; color: #000; font: 600 15px/1.35 'Segoe UI', Arial, sans-serif; }
+  body { margin: 0; padding: ${1 + top}mm 20px 4px 5px; width: ${is80 ? '72mm' : '58mm'}; box-sizing: border-box; color: #000; font: 600 15px/1.25 'Segoe UI', Arial, sans-serif; }
   .center { text-align: center; }
-  .table { margin: 8px 0 6px; padding: 6px 0 8px; border-top: 4px solid #000; border-bottom: 4px solid #000; text-align: center; font: 900 ${is80 ? 50 : 40}px/1 'Overlock', 'Segoe UI', Arial, sans-serif; }
-  .item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px dashed #000; font-size: ${is80 ? 25 : 21}px; line-height: 1.2; font-weight: 800; }
+  .head { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; }
+  .head svg { flex: none; }
+  .info { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
+  .table { margin: 4px 0; padding: 2px 0 5px; border-top: 4px solid #000; border-bottom: 4px solid #000; text-align: center; font: 900 ${is80 ? 50 : 40}px/1 'Overlock', 'Segoe UI', Arial, sans-serif; }
+  .item { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #000; font-size: ${is80 ? 25 : 21}px; line-height: 1.2; font-weight: 800; }
   .item b { flex: none; }
   .item span { min-width: 0; overflow-wrap: anywhere; }
-  .item em { display: block; margin-top: 5px; padding: 3px 8px 4px; border: 2px solid #000; border-radius: 10px 2px 10px 2px; font-style: normal; font-size: ${is80 ? 21 : 18}px; }
+  .item em { display: block; margin-top: 3px; padding: 3px 8px 4px; border: 2px solid #000; border-radius: 10px 2px 10px 2px; font-style: normal; font-size: ${is80 ? 21 : 18}px; }
 </style>
 </head>
 <body>
-  <!-- Espaço inicial: a margem cega da impressora não corta o cabeçalho -->
-  <div style="height: 40px;"></div>
-  <div class="center">${printSymbol(40)}</div>
-  ${header ? `<div class="center" style="font-weight: 800;">${escapeHtml(header)}</div>` : ''}
+  <div class="head">${printSymbol(30)}${header ? `<span>${escapeHtml(header)}</span>` : ''}</div>
   <div class="table">Mesa ${escapeHtml(tableNum)}</div>
-  <div class="center" style="font-size: 17px;">${[waiterName && `Garçom: ${escapeHtml(waiterName)}`, opened && `Mesa aberta às ${opened}`].filter(Boolean).join('<br>')}</div>
-  <div style="margin-top: 8px; border-top: 2px solid #000;">${itemsHtml}</div>
-  <div class="center" style="margin-top: 10px;">Enviada em ${printedAt()}</div>
+  <div class="info">${waiterName ? `<span>Garçom: ${escapeHtml(waiterName)}</span>` : ''}${opened ? `<span>Aberta ${opened}</span>` : ''}</div>
+  <div style="margin-top: 4px; border-top: 2px solid #000;">${itemsHtml}</div>
+  <div class="center" style="margin-top: 4px; font-size: 14px;">Enviada em ${printedAt()}</div>
 </body>
 </html>`;
 };
@@ -86,14 +93,14 @@ export const generateKitchenData = (data: KitchenTicketOptions): any[] => {
   const centered = (value: string, fontSize = '14px', fontWeight = '600') => text(value, { textAlign: 'center', fontSize, fontWeight, margin: '1px 0' });
 
   return [
-    centered('-'.repeat(28)), // Espaço inicial
-    { type: 'marca', value: 'simbolo' }, // Desenhado pelo Electron (brand-print.cjs)
+    ...topLine(),
+    { type: 'marca', value: 'simboloMenor' }, // Desenhado pelo Electron (brand-print.cjs)
     ...(header ? [centered(header, '14px', '800')] : []),
-    text(`Mesa ${data.tableNum}`, { textAlign: 'center', fontSize: '34px', fontWeight: '900', lineHeight: '1.1', padding: '4px 0 6px', margin: '6px 0', borderTop: '3px solid #000', borderBottom: '3px solid #000' }),
+    text(`Mesa ${data.tableNum}`, { textAlign: 'center', fontSize: '34px', fontWeight: '900', lineHeight: '1.1', padding: '1px 0 4px', margin: '3px 0', borderTop: '3px solid #000', borderBottom: '3px solid #000' }),
     ...(data.waiterName ? [centered(`Garçom: ${data.waiterName}`)] : []),
     ...(opened ? [centered(`Mesa aberta às ${opened}`)] : []),
     ...data.items.flatMap((item) => [
-      text(`${item.quantity}x ${item.name}`, { fontSize: '20px', fontWeight: '800', lineHeight: '1.2', margin: '6px 0 0', padding: '8px 0 0', borderTop: '1px dashed #000' }),
+      text(`${item.quantity}x ${item.name}`, { fontSize: '20px', fontWeight: '800', lineHeight: '1.2', margin: '4px 0 0', padding: '4px 0 0', borderTop: '1px dashed #000' }),
       ...(item.observation ? [text(item.observation, { fontSize: '17px', fontWeight: '800', lineHeight: '1.2', margin: '4px 0 0', padding: '2px 6px 3px', border: '2px solid #000' })] : []),
     ]),
     centered(`Enviada em ${printedAt()}`, '12px'),
@@ -233,7 +240,7 @@ const printedAt = () => new Date().toLocaleString('pt-BR', { day: '2-digit', mon
  */
 export const generatePosBillDataHTML = (options: PosBillDataOptions, texts?: PrintOptions): string => {
   const { tableNum, items, waiterName = 'Operador', createdDate = new Date(), peopleCount = 1, paperSize = '58mm' } = options;
-  const { header, footer, cnpj } = printTexts(texts);
+  const { header, footer, cnpj, top } = printTexts(texts);
   const { subtotal, discount, tip, tipLabel, total, perPerson } = billTotals(options);
   const opened = formatOpenedTime(createdDate);
 
@@ -251,10 +258,10 @@ export const generatePosBillDataHTML = (options: PosBillDataOptions, texts?: Pri
   @page { margin: 0; }
   body {
     margin: 0;
-    padding: 10px 20px 10px 5px; /* Mais padding na direita, menos na esquerda para mover o conteúdo */
+    padding: ${1 + top}mm 20px 4px 5px; /* Mais padding na direita, menos na esquerda para mover o conteúdo */
     font-family: 'Segoe UI', Arial, sans-serif;
     font-size: 14px;
-    line-height: 1.4;
+    line-height: 1.25;
     font-weight: 600;
     color: #000;
     width: ${paperSize === '80mm' ? '72mm' : '58mm'}; /* 72mm na bobina de 80 garante margem de segurança na direita */
@@ -265,20 +272,17 @@ export const generatePosBillDataHTML = (options: PosBillDataOptions, texts?: Pri
   .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .row span { min-width: 0; overflow-wrap: anywhere; }
   .row b { font-weight: 700; white-space: nowrap; }
-  .items .row { margin-bottom: 4px; }
-  .table { margin: 12px 0; padding: 7px 0; border-top: 2px solid #000; border-bottom: 2px solid #000; }
+  .items .row { margin-bottom: 2px; }
+  .table { margin: 6px 0; padding: 3px 0 5px; border-top: 2px solid #000; border-bottom: 2px solid #000; }
   .table span { font: 900 32px/1 'Overlock', 'Segoe UI', Arial, sans-serif; }
-  .total { margin-top: 6px; font-weight: 800; font-size: 15px; }
+  .total { margin-top: 2px; font-weight: 800; font-size: 15px; }
   .total b { font-size: 26px; line-height: 1.15; font-weight: 800; }
-  .dash { border-top: 1px dashed #000; margin: 10px 0; }
+  .dash { border-top: 1px dashed #000; margin: 5px 0; }
 </style>
 </head>
 <body>
-  <!-- Espaçador inicial essencial para impressoras térmicas (evita que a guilhotina ou a margem cega corte o cabeçalho) -->
-  <div style="height: 40px; width: 100%;"></div>
-
-  <div class="center">${printSymbol(60)}</div>
-  ${header ? `<div class="center strong" style="font-size: 16px; margin-top: 6px; text-transform: uppercase;">${escapeHtml(header)}</div>` : ''}
+  <div class="center">${printSymbol(44)}</div>
+  ${header ? `<div class="center strong" style="font-size: 16px; margin-top: 2px; text-transform: uppercase;">${escapeHtml(header)}</div>` : ''}
   ${cnpj ? `<div class="center">CNPJ ${escapeHtml(cnpj)}</div>` : ''}
   <div class="center">Conferência de mesa</div>
 
@@ -297,8 +301,8 @@ export const generatePosBillDataHTML = (options: PosBillDataOptions, texts?: Pri
   <div class="center">Garçom: ${escapeHtml(waiterName)}</div>
   <div class="center">Impressa em ${printedAt()}</div>
   <div class="center strong">Não é documento fiscal</div>
-  ${footer ? `<div class="center" style="margin-top: 10px;">${escapeHtml(footer)}</div>` : ''}
-  <div class="center" style="margin-top: 12px;">${printLogo(30)}</div>
+  ${footer ? `<div class="center" style="margin-top: 4px;">${escapeHtml(footer)}</div>` : ''}
+  <div class="center" style="margin-top: 5px;">${printLogo(26)}</div>
 </body>
 </html>`;
 };
@@ -327,13 +331,13 @@ export const generatePosBillData = (options: PosBillDataOptions): any[] => {
   const columns = (left: string, right: string, fontSize = fzNormal) =>
     data.push({ type: 'text', value: formatLine(left, right, WIDTH), style: { fontFamily: "'Courier New', Courier, monospace", fontSize, fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' } });
 
-  line(); // Espaço inicial
+  data.push(...topLine());
   data.push({ type: 'marca', value: 'simbolo' }); // Desenhado pelo Electron (brand-print.cjs)
   if (header) centered(header.toUpperCase(), fzNormal, '800');
   if (cnpj) centered(`CNPJ ${cnpj}`, fzSmall);
   centered('Conferência de mesa', fzSmall);
 
-  data.push({ type: 'text', value: `Mesa ${tableNum}`, style: { textAlign: 'center', fontFamily: SANS, fontWeight: '900', fontSize: is80 ? '44px' : '26px', lineHeight: '1.1', padding: '5px 0', margin: '6px 0', borderTop: '2px solid #000', borderBottom: '2px solid #000' } });
+  data.push({ type: 'text', value: `Mesa ${tableNum}`, style: { textAlign: 'center', fontFamily: SANS, fontWeight: '900', fontSize: is80 ? '44px' : '26px', lineHeight: '1.1', padding: '2px 0 4px', margin: '3px 0', borderTop: '2px solid #000', borderBottom: '2px solid #000' } });
   if (opened) centered(`Aberta às ${opened}`, fzSmall);
   line();
 
@@ -485,11 +489,11 @@ export const generateCashierReportHTML = (cashier: any, system: any, paperSize: 
   
   const fzSmall = '12px';
   const fzNormal = '14px';
-  const fzTitle = '18px';
+  const fzTitle = '16px'; // Cabe "Total Esperado" com valor na casa dos milhares
 
   const flexRowHtml = (label: string, value: string, bold = false) => {
     const fz = bold ? fzTitle : fzNormal;
-    return `<div style="display: flex; justify-content: space-between; font-size: ${fz}; width: 100%; margin: 0 auto; box-sizing: border-box; line-height: 1.3;">
+    return `<div style="display: flex; justify-content: space-between; font-size: ${fz}; width: 100%; margin: 0 auto; box-sizing: border-box; line-height: 1.2;">
         <div style="flex: 1; text-align: left; padding-right: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${label}</div>
         <div>${value}</div>
     </div>`;
@@ -503,7 +507,7 @@ export const generateCashierReportHTML = (cashier: any, system: any, paperSize: 
   @page { margin: 0; }
   body { 
     margin: 0; 
-    padding: 10px 20px 10px 5px; 
+    padding: ${1 + topSpace()}mm 20px 4px 5px; 
     font-family: 'Courier New', Courier, monospace; 
     font-weight: bold; 
     width: ${width};
@@ -513,43 +517,42 @@ export const generateCashierReportHTML = (cashier: any, system: any, paperSize: 
 </style>
 </head>
 <body>
-  <div style="height: 40px; width: 100%;"></div>
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
-  <div style="text-align: center; font-size: ${fzTitle};">${sanitize('RELATORIO DE FECHAMENTO')}</div>
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
+  <div style="width: 100%; margin: 3px auto; border-top: 2px dashed #000;"></div>
+  <div style="text-align: center; font-size: 17px;">${sanitize('RELATORIO DE FECHAMENTO')}</div>
+  <div style="width: 100%; margin: 3px auto; border-top: 2px dashed #000;"></div>
   
   <div style="text-align: center; font-size: ${fzSmall};">Operador: ${sanitize(cashier.operator).substring(0, 20)}</div>
   <div style="text-align: center; font-size: ${fzSmall};">Abertura: ${dateStr(cashier.openedAt)}</div>
   ${cashier.closedAt ? `<div style="text-align: center; font-size: ${fzSmall};">Fechamento: ${dateStr(cashier.closedAt)}</div>` : ''}
 
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
+  <div style="width: 100%; margin: 3px auto; border-top: 2px dashed #000;"></div>
   <div style="text-align: center; font-size: ${fzNormal};">${sanitize('DADOS DO SISTEMA')}</div>
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
+  <div style="width: 100%; margin: 3px auto; border-top: 2px dashed #000;"></div>
 
   ${flexRowHtml('Fundo Inicial:', safeMoney(cashier.initialVal))}
   ${flexRowHtml('Total Vendas:', safeMoney(system.totalSales))}
   ${flexRowHtml('Total Gorjetas:', safeMoney(system.totalTips))}
   ${extraLines(system).map(([label, value]) => flexRowHtml(label, safeMoney(value))).join('')}
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
+  <div style="width: 100%; margin: 3px auto; border-top: 2px dashed #000;"></div>
   ${flexRowHtml('Dinheiro:', safeMoney(system.expectedCash))}
   ${flexRowHtml('Pix:', safeMoney(system.expectedPix))}
   ${flexRowHtml('Cartao:', safeMoney(system.expectedCard))}
 
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
+  <div style="width: 100%; margin: 3px auto; border-top: 2px dashed #000;"></div>
   <div style="text-align: center; font-size: ${fzNormal};">${sanitize('DADOS INFORMADOS')}</div>
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
+  <div style="width: 100%; margin: 3px auto; border-top: 2px dashed #000;"></div>
   ${flexRowHtml('Dinheiro:', safeMoney(cashier.finalCash || 0))}
   ${flexRowHtml('Pix:', safeMoney(cashier.finalPix || 0))}
   ${flexRowHtml('Cartao:', safeMoney(cashier.finalCard || 0))}
 
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
+  <div style="width: 100%; margin: 3px auto; border-top: 2px dashed #000;"></div>
   <div style="text-align: center; font-size: ${fzNormal};">${sanitize('DIFERENCA (QUEBRA)')}</div>
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
+  <div style="width: 100%; margin: 3px auto; border-top: 2px dashed #000;"></div>
   ${flexRowHtml('Dinheiro:', safeMoney((cashier.finalCash || 0) - system.expectedCash))}
   ${flexRowHtml('Pix:', safeMoney((cashier.finalPix || 0) - system.expectedPix))}
   ${flexRowHtml('Cartao:', safeMoney((cashier.finalCard || 0) - system.expectedCard))}
 
-  <div style="width: 100%; margin: 6px auto; border-top: 2px dashed #000;"></div>
+  <div style="width: 100%; margin: 3px auto; border-top: 2px dashed #000;"></div>
   ${flexRowHtml('Total Esperado:', safeMoney(system.expectedCash + system.expectedPix + system.expectedCard), true)}
   ${flexRowHtml('Total Contado:', safeMoney((cashier.finalCash || 0) + (cashier.finalPix || 0) + (cashier.finalCard || 0)), true)}
 </body>
@@ -558,11 +561,11 @@ export const generateCashierReportHTML = (cashier: any, system: any, paperSize: 
 
 /** Bobina de 58mm: uma linha de texto por vez, porque o Electron não aceita HTML vindo da tela. */
 export const generateCashierReportData = (cashier: any, system: any, paperSize: '58mm' | '80mm' = '58mm'): any[] =>
-  generateCashierReportText(cashier, system, paperSize).split('\n').map((value) => ({
+  [...topLine(), ...generateCashierReportText(cashier, system, paperSize).split('\n').map((value) => ({
     type: 'text',
     value,
     style: { fontFamily: "'Courier New', Courier, monospace", fontSize: paperSize === '80mm' ? '26px' : '14px', fontWeight: 'bold', textAlign: 'left', whiteSpace: 'pre' },
-  }));
+  }))];
 
 /** Linhas do fechamento que só saem quando houve movimento. */
 const extraLines = (system: any): [string, number][] => ([

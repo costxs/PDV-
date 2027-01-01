@@ -63,12 +63,14 @@ const PrintOptionsSettings = () => {
     const [formCnpj, setFormCnpj] = useState(formatCnpj(printOptions?.cnpj ?? ''));
     const [formFooter, setFormFooter] = useState(printOptions?.footerMessage ?? '');
 
+    const [formTop, setFormTop] = useState(printOptions?.topSpace ?? 0);
+
     const cnpjComplete = cleanCnpj(formCnpj).length === 14;
     const cnpjOk = !formCnpj || isValidCnpj(formCnpj);
     const cnpjError = !cnpjOk && cnpjComplete ? 'CNPJ inválido. Confira os números.' : '';
 
     const [shown, setShown] = useState<'bill' | 'kitchen'>('bill');
-    const texts = { restaurantName: formName, cnpj: cnpjOk ? cleanCnpj(formCnpj) : '', footerMessage: formFooter };
+    const texts = { restaurantName: formName, cnpj: cnpjOk ? cleanCnpj(formCnpj) : '', footerMessage: formFooter, topSpace: formTop };
     const preview = shown === 'bill' ? generatePosBillDataHTML(PREVIEW_ORDER, texts) : generateKitchenHTML({ ...PREVIEW_ORDER, openedAt: new Date() }, texts);
 
     const handleSave = () => {
@@ -76,7 +78,7 @@ const PrintOptionsSettings = () => {
             showAlert(cnpjComplete ? 'CNPJ inválido. Confira os números.' : 'O CNPJ está incompleto. Digite os 14 caracteres ou deixe o campo vazio.');
             return;
         }
-        updatePrintOptions({ restaurantName: formName, cnpj: cleanCnpj(formCnpj), footerMessage: formFooter });
+        updatePrintOptions({ restaurantName: formName, cnpj: cleanCnpj(formCnpj), footerMessage: formFooter, topSpace: formTop });
         toast.success('Dados da impressão salvos.');
     };
 
@@ -92,6 +94,13 @@ const PrintOptionsSettings = () => {
                 </Field>
                 <Field label="Mensagem no fim da conta">
                     <input className="sv-input" value={formFooter} onChange={(e) => setFormFooter(e.target.value)} placeholder="Ex.: Obrigado pela preferência!" />
+                </Field>
+                <Field label="Espaço no topo do papel" help="Aumente só se a impressora cortar o começo da comanda.">
+                    <select className="sv-input" value={formTop} onChange={(e) => setFormTop(Number(e.target.value))}>
+                        <option value={0}>Mínimo, economiza papel</option>
+                        <option value={5}>Mais 5 mm</option>
+                        <option value={10}>Mais 10 mm</option>
+                    </select>
                 </Field>
                 <button type="button" className="sv-btn big" onClick={handleSave}>Salvar</button>
             </div>

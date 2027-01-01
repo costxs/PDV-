@@ -15,6 +15,7 @@ export interface PrintOptions {
     restaurantName: string;
     cnpj?: string; // Só letras e números, sem pontuação
     footerMessage: string;
+    topSpace?: number; // Espaço em branco no topo do papel, em mm
 }
 
 interface SettingsState {
