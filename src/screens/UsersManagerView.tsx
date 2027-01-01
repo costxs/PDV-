@@ -7,6 +7,15 @@ import { getRestaurantId } from '../utils/auth';
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const ROLES: Record<string, string> = { ADMIN: 'Administrador', MANAGER: 'Gerente', CASHIER: 'Caixa', WAITER: 'Garçom', KITCHEN: 'Cozinha' };
 
+const ROLE_HELP: Record<string, string> = {
+    ADMIN: 'Faz tudo, inclusive mudar o cargo de outros administradores.',
+    MANAGER: 'Faz tudo, menos mexer nos administradores.',
+    CASHIER: 'Atende mesas, recebe pagamentos, abre e fecha o caixa.',
+    WAITER: 'Lança pedidos, junta e transfere mesas e fecha a conta.',
+    KITCHEN: 'Vê só a tela da cozinha.',
+};
+const currentUser = () => JSON.parse(localStorage.getItem('pdv_user') || '{}');
+
 export const UsersManagerView = () => {
     const { data: users, error, reload } = useLoad<any[]>(() => api(`/users/${getRestaurantId()}`));
     const [adding, setAdding] = useState(false);
@@ -35,7 +44,7 @@ export const UsersManagerView = () => {
                                     <td><span className={`sv-tag ${u.role === 'ADMIN' || u.role === 'MANAGER' ? '' : 'quiet'}`}>{ROLES[u.role] || 'Garçom'}</span></td>
                                     <td>{u.username}</td>
                                     <td>{u.email || <span className="sv-minus">Sem email</span>}</td>
-                                    <td className="num"><button type="button" className="sv-link" onClick={() => setEditing(u)}>{u.email ? 'Trocar email' : 'Adicionar email'}</button></td>
+                                    <td className="num">{(u.role !== 'ADMIN' || currentUser().role === 'ADMIN') && <button type="button" className="sv-link" aria-label={`Editar ${u.name}`} onClick={() => setEditing(u)}>Mudar cargo ou email</button>}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -43,7 +52,7 @@ export const UsersManagerView = () => {
                 )}
             </div>
             {adding && <NewUser onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
-            {editing && <EditEmail user={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+            {editing && <EditUser user={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
         </>
     );
 };
@@ -86,28 +95,45 @@ const NewUser = ({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
     );
 };
 
-const EditEmail = ({ user, onClose, onSaved }: { user: any; onClose: () => void; onSaved: () => void }) => {
+const EditUser = ({ user, onClose, onSaved }: { user: any; onClose: () => void; onSaved: () => void }) => {
+    const me = currentUser();
+    const isMe = user.id === me.id;
+    const first = user.name.split(' ')[0];
     const [email, setEmail] = useState(user.email || '');
+    const [role, setRole] = useState(user.role);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const newEmail = email.trim() !== (user.email || '');
+    const newRole = role !== user.role;
+
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!EMAIL_RE.test(email.trim())) return setError('Informe um email válido.');
+        if (newEmail && !EMAIL_RE.test(email.trim())) return setError('Informe um email válido.');
         setSaving(true);
         try {
-            await api(`/users/${user.id}`, 'PUT', { email: email.trim() });
-            toast.success('Email salvo.');
+            const { user: saved } = await api(`/users/${user.id}`, 'PUT', { ...(newEmail && { email: email.trim() }), ...(newRole && { role }) });
+            // Servidor anterior à 1.9.3 ignora o cargo.
+            if (newRole && saved?.role !== role) throw new Error('O cargo não mudou. O servidor precisa ser atualizado.');
+            toast.success(newRole ? `${first} agora é ${ROLES[role]}.` : 'Email salvo.');
             onSaved();
         } catch (err) {
             setError((err as Error).message);
             setSaving(false);
         }
     };
+
     return (
-        <Modal title={`Email de ${user.name.split(' ')[0]}`} onClose={onClose} width={440}>
+        <Modal title={user.name} onClose={onClose} width={480}>
             <form className="sv-form" onSubmit={save} noValidate>
-                <Field label="Email" error={error}><input autoFocus type="email" className="sv-input" maxLength={254} value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} placeholder="email@exemplo.com" /></Field>
-                <button type="submit" className="sv-btn big wide" disabled={saving}>{saving ? 'Salvando...' : 'Salvar email'}</button>
+                <Field label="Cargo" help={isMe ? 'Você não pode mudar o próprio cargo.' : ROLE_HELP[role]}>
+                    <select className="sv-input" value={role} disabled={isMe} onChange={(e) => { setRole(e.target.value); setError(''); }}>
+                        {Object.keys(ROLES).filter((r) => r !== 'ADMIN' || me.role === 'ADMIN' || user.role === 'ADMIN').map((r) => <option key={r} value={r}>{ROLES[r]}</option>)}
+                    </select>
+                </Field>
+                <Field label="Email"><input type="email" className="sv-input" maxLength={254} value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} placeholder="email@exemplo.com" /></Field>
+                {newRole && <p style={{ padding: '12px 16px', borderRadius: '16px 4px 16px 4px', backgroundColor: '#E0D3F0' }}>Se {first} estiver com o Sálvia aberto, vai precisar entrar de novo.</p>}
+                {error && <p role="alert" style={{ color: '#C62828', fontWeight: 600 }}>{error}</p>}
+                <button type="submit" className="sv-btn big wide" disabled={saving || (!newEmail && !newRole)}>{saving ? 'Salvando...' : 'Salvar'}</button>
             </form>
         </Modal>
     );
