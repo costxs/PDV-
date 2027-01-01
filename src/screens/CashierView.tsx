@@ -32,7 +32,10 @@ const printReport = async (cashierId: number) => {
 export const CashierView = ({ onChange }: { onChange?: () => void }) => {
     const { data, error, reload } = useLoad(async () => {
         const [cashier, history] = await Promise.all([api('/cashier/status'), api<any[]>('/cashier/history')]);
-        return { cashier, history, system: cashier ? (await api(`/cashier/${cashier.id}/report`)).system : null };
+        if (!cashier) return { cashier, history, system: null };
+        // Servidor anterior à 1.8 não manda sangrias nem suprimentos: sem isto a aba ficaria em branco até ele ser atualizado.
+        const { system } = await api(`/cashier/${cashier.id}/report`);
+        return { cashier: { ...cashier, movements: cashier.movements || [] }, history, system: { ...system, deposits: system.deposits || 0, withdrawals: system.withdrawals || 0 } };
     }, [], { live: true });
     const [modal, setModal] = useState<'open' | 'close' | 'SANGRIA' | 'SUPRIMENTO' | null>(null);
     const { showConfirm } = useAlertStore();
