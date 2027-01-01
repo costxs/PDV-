@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Minus } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Plus, Trash2, Minus, Printer } from 'lucide-react';
 import { onServerEvent } from '../lib/events';
 import { CashierView } from './CashierView';
 import { SalesView } from './SalesView';
@@ -87,6 +87,8 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer' }) => {
   const [cart, setCart] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [billingTables, setBillingTables] = useState<number[]>([]);
+  const [printingBill, setPrintingBill] = useState(false);
+  const printedBills = useRef(new Set<string>()); // pedido:mesa com controle já impresso neste computador
 
   // States for Quantity Modal
   const [selectedProductForQty, setSelectedProductForQty] = useState<any | null>(null);
@@ -396,6 +398,71 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer' }) => {
   };
 
 
+  // O controle de mesa (a conta) sai uma vez só. Para outra via, só pelo botão Controle de mesa, aqui ou no app.
+  const billKey = `${currentOrders[0]?.id}:${selectedTable}`;
+  const billPrint: { status: string; at: string; changed: boolean } | null | undefined = currentOrders[0]?.billPrint;
+  const billPrinted = !!billPrint || printedBills.current.has(billKey);
+
+  const printBill = async (asked: boolean) => {
+    const order = currentOrders[0];
+    if (!order || !selectedTable || printingBill) return;
+    const electron = (window as any).electronAPI;
+    const tablePrinters = useSettingsStore.getState().printers.filter((p) => p.tableControl);
+    setPrintingBill(true);
+    try {
+      if (!electron) {
+        // No navegador quem imprime é o computador com o programa instalado.
+        if (!asked) return;
+        await api('/print-requests', 'POST', { tableNum: selectedTable, orderId: order.id, type: 'bill', reprint: true });
+        toast.success('Controle de mesa enviado para o computador da impressora.');
+        loadData();
+        return;
+      }
+      if (!tablePrinters.length) {
+        if (asked) showAlert('Escolha uma impressora em Ajustes, Impressoras.', 'Nenhuma impressora para o controle de mesa');
+        return;
+      }
+      printedBills.current.add(billKey);
+      const results = await Promise.all(tablePrinters.map(async (printer) => {
+        const options = {
+          tableNum: selectedTable,
+          items: cart.map((item: any) => ({ name: item.name || 'Item', quantity: Number(item.quantity) || 1, price: Number(item.price) || 0 })),
+          orderId: order.id,
+          waiterName: currentUserName || 'Atendente',
+          createdDate: order.createdAt || order.created_at || new Date(),
+          peopleCount: 1,
+          discount: tableDiscount,
+          paperSize: printer.paperSize || '58mm'
+        };
+        try {
+          const res = printer.paperSize === '80mm'
+            ? await electron.print(generatePosBillDataHTML(options), printer.printerName, '80mm')
+            : await electron.imprimirDadosPos(generatePosBillData(options), printer.printerName, options.paperSize);
+          if (!res.success) toast.error(`A impressora ${printer.printerName} não imprimiu: ${res.erro || res.error}`);
+          return !!res.success;
+        } catch (err) {
+          console.error('Falha ao imprimir o controle de mesa:', err);
+          toast.error(`A impressora ${printer.printerName} não respondeu.`);
+          return false;
+        }
+      }));
+      if (!results.some(Boolean)) {
+        printedBills.current.delete(billKey); // Não saiu: o próximo Fechar mesa tenta de novo.
+        return;
+      }
+      if (asked) toast.success(`Controle da mesa ${selectedTable} impresso.`);
+      // Avisa o app do garçom que já saiu. Servidor anterior à 1.9.3 não manda billPrint e imprimiria outra via.
+      if (order.billPrint !== undefined) {
+        await api('/print-requests', 'POST', { tableNum: selectedTable, orderId: order.id, type: 'bill', printed: true });
+        loadData();
+      }
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setPrintingBill(false);
+    }
+  };
+
   const handleCloseTable = async () => {
     if (!selectedTable) return;
 
@@ -404,60 +471,7 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer' }) => {
       setBillingTables(prev => [...prev, selectedTable]);
     }
 
-    // --- LÓGICA DE IMPRESSÃO IMEDIATA (CONFERÊNCIA) ---
-    console.log("Iniciando fechamento de mesa e impressão...");
-    try {
-      const { printers } = useSettingsStore.getState();
-      const tablePrinters = printers.filter(p => p.tableControl);
-
-      if (tablePrinters.length > 0 && (window as any).electronAPI) {
-        tablePrinters.forEach(printer => {
-          const is80 = printer.paperSize === '80mm';
-          const options = {
-            tableNum: selectedTable,
-            items: cart.map((item: any) => ({
-              name: item.name || 'Item',
-              quantity: Number(item.quantity) || 1,
-              price: Number(item.price) || 0
-            })),
-            orderId: currentOrders[0]?.id || selectedTable,
-            waiterName: currentUserName || 'Atendente',
-            createdDate: currentOrders[0]?.createdAt || currentOrders[0]?.created_at || new Date(),
-            peopleCount: 1,
-            discount: tableDiscount,
-            paperSize: printer.paperSize || '58mm'
-          };
-
-          if (is80) {
-            const htmlStr = generatePosBillDataHTML(options);
-            console.log(`[PRINT] Enviando conta (NATIVA HTML) para impressora: ${printer.printerName}`);
-            if ((window as any).electronAPI.print) {
-              (window as any).electronAPI.print(htmlStr, printer.printerName, printer.paperSize || '80mm')
-                .then((res: any) => {
-                  if (!res.success) {
-                    toast.error(`Erro na impressora '${printer.printerName}': ${res.erro || res.error}`);
-                  }
-                })
-                .catch((err: any) => console.error("Erro IPC Print:", err));
-            }
-          } else {
-            const dataToPrint = generatePosBillData(options);
-            console.log(`[PRINT] Enviando conta via biblioteca (electron-pos-printer) para: ${printer.printerName}`);
-            if ((window as any).electronAPI.imprimirDadosPos) {
-              (window as any).electronAPI.imprimirDadosPos(dataToPrint, printer.printerName, printer.paperSize || '58mm')
-                .then((res: any) => {
-                  if (!res.success) {
-                    toast.error(`Erro na impressora '${printer.printerName}': ${res.erro || res.error}`);
-                  }
-                })
-                .catch((err: any) => console.error("Erro IPC Print:", err));
-            }
-          }
-        });
-      }
-    } catch (err) {
-      console.error("Erro no fluxo de impressão:", err);
-    }
+    if (!billPrinted) printBill(false);
 
     // SEMPRE abre o modal de fechamento, mesmo se a impressora falhar
     setIsCloseTableModalOpen(true);
@@ -687,7 +701,18 @@ const PDVMainScreen: React.FC<PDVScreenProps> = ({ mode = 'customer' }) => {
                           <button type="button" className="sv-btn big" style={{ flex: 1 }} disabled={isSending} onClick={handleConfirmOrder}>{isSending ? 'Enviando...' : 'Enviar à cozinha'}</button>
                         </div>
                       ) : (
-                        <button type="button" className="sv-btn big wide" disabled={isLocked} onClick={handleCloseTable}>Fechar mesa</button>
+                        <>
+                          <div style={{ display: 'flex', gap: 10 }}>
+                            <button type="button" className="sv-btn plain big" style={{ flex: 1, padding: '0 8px', gap: 8 }} disabled={isLocked || printingBill} onClick={() => printBill(true)}><Printer size={20} aria-hidden="true" />Controle de mesa</button>
+                            <button type="button" className="sv-btn big" style={{ flex: 1, padding: '0 8px' }} disabled={isLocked} onClick={handleCloseTable}>Fechar mesa</button>
+                          </div>
+                          {billPrint && (
+                            <p className="sv-muted" style={{ margin: '10px 0 0', fontSize: 14 }}>
+                              {billPrint.status === 'printed' ? `Controle impresso às ${hour(billPrint.at)}.` : `Controle pedido às ${hour(billPrint.at)}, ainda não impresso.`}
+                              {billPrint.changed && <b style={{ color: '#8C1D18' }}> A mesa mudou depois. Imprima de novo.</b>}
+                            </p>
+                          )}
+                        </>
                       )}
                     </footer>
                   )}

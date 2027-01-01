@@ -14,7 +14,10 @@ export function PrintListener() {
         console.log('[PrintListener] Escutando pedidos de impressão do restaurante...');
 
         // Uma comanda pode chegar pelo evento e pela busca de pendentes: imprime uma vez só.
-        const handled = new Set<number>();
+        // Fica guardado no computador para não repetir nada quando o programa é reaberto.
+        const HANDLED_KEY = 'pdv_printed_requests';
+        const handled = new Set<number>(JSON.parse(localStorage.getItem(HANDLED_KEY) || '[]'));
+        const printedIds = [...handled];
 
         const handle = async (event: ServerEvent) => {
                     if (event.type !== 'print') return;
@@ -146,6 +149,9 @@ export function PrintListener() {
                             throw new Error('Falha ao imprimir a requisição.');
                         }
 
+                        printedIds.push(requestId);
+                        localStorage.setItem(HANDLED_KEY, JSON.stringify(printedIds.slice(-300)));
+
                         // 5. Update local record to 'printed' via LOCAL API
                         await fetch(`${API_URL}/print-requests/${requestId}`, {
                             method: 'PATCH',
@@ -153,7 +159,7 @@ export function PrintListener() {
                             body: JSON.stringify({ status: 'printed' })
                         });
 
-                        toast.success(`Comanda da Mesa ${tableNumber} impressa com sucesso!`);
+                        toast.success(isBill ? `Controle da mesa ${tableNumber} impresso.` : `Comanda da mesa ${tableNumber} impressa.`);
 
                     } catch (error) {
                         console.error('[PrintListener] Falha ao processar a impressão:', error);
